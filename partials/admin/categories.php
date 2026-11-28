@@ -36,19 +36,19 @@
                 </div>
                 <div class="col-6 col-md-2">
                     <label class="form-label small fw-bold" for="catNewFee">Valor (COP) *</label>
-                    <input type="number" class="form-control form-control-sm tnum" id="catNewFee" name="cat_fee_cop" min="1000" max="10000000" step="1000" value="360000" required>
+                    <input type="number" class="form-control form-control-sm tnum" id="catNewFee" name="cat_fee_cop" min="1000" max="10000000" step="1000" placeholder="360000" required>
                 </div>
                 <div class="col-6 col-md-1">
                     <label class="form-label small fw-bold" for="catNewTeams">Cupos *</label>
-                    <input type="number" class="form-control form-control-sm tnum" id="catNewTeams" name="cat_max_teams" min="1" max="500" value="16" required>
+                    <input type="number" class="form-control form-control-sm tnum" id="catNewTeams" name="cat_max_teams" min="1" max="500" placeholder="16" required>
                 </div>
                 <div class="col-6 col-md-1">
                     <label class="form-label small fw-bold" for="catNewMin">Mín. jug *</label>
-                    <input type="number" class="form-control form-control-sm tnum" id="catNewMin" name="cat_min_players" min="1" max="30" value="3" required>
+                    <input type="number" class="form-control form-control-sm tnum" id="catNewMin" name="cat_min_players" min="1" max="30" placeholder="3" required>
                 </div>
                 <div class="col-6 col-md-1">
                     <label class="form-label small fw-bold" for="catNewMax">Máx. jug *</label>
-                    <input type="number" class="form-control form-control-sm tnum" id="catNewMax" name="cat_max_players" min="1" max="30" value="5" required>
+                    <input type="number" class="form-control form-control-sm tnum" id="catNewMax" name="cat_max_players" min="1" max="30" placeholder="5" required>
                 </div>
                 <div class="col-md-2">
                     <button type="submit" class="btn btn-cn-blue btn-sm w-100"><i class="bi bi-plus-lg me-1"></i>Crear</button>
