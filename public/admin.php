@@ -468,7 +468,7 @@ $visLabels = [
                     <a href="api/admin-export.php" class="btn btn-sm btn-cn-blue">
                         <i class="bi bi-filetype-csv me-1"></i> Exportar CSV
                     </a>
-                    <a href="index.php" class="btn btn-sm btn-outline-secondary">
+                    <a href="/" class="btn btn-sm btn-outline-secondary">
                         <i class="bi bi-box-arrow-up-right me-1"></i> Ver Landing
                     </a>
                     <form method="post" action="<?= e($adminUrl) ?>" class="m-0">
