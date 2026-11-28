@@ -85,17 +85,19 @@ $renderCategoryTeams = static function (array $cat): void {
 			</div>
 		<?php endforeach; ?>
 	<?php endif; ?>
-	<div class="row">
-		<div class="col-md-12 text-center mt-4">
-			<div class="section-info">
-				<div class="tag">Cupos</div>
-				<div class="desc">
-					<strong><?= $total ?> Equipos Registrados</strong> • <?= $conf ?> Confirmados •
-					<span class="text-decoration-line-bottom"><?= $freeCat ?> cupos disponibles de <?= $maxCat ?></span>
+	<?php if (!empty($cat['show_spots'])): ?>
+		<div class="row">
+			<div class="col-md-12 text-center mt-4">
+				<div class="section-info">
+					<div class="tag">Cupos</div>
+					<div class="desc">
+						<strong><?= $total ?> Equipos Registrados</strong> • <?= $conf ?> Confirmados •
+						<span class="text-decoration-line-bottom"><?= $freeCat ?> cupos disponibles de <?= $maxCat ?></span>
+					</div>
 				</div>
 			</div>
 		</div>
-	</div>
+	<?php endif; ?>
 	<?php
 };
 
@@ -117,9 +119,11 @@ $renderCategoryBanner = static function (array $cat): void {
 			<?php elseif ($freeCount <= 0): ?>
 				<span class="badge bg-danger">Cupos completos</span>
 			<?php else: ?>
-				<span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
-					<?= $freeCount ?> <?= $freeCount === 1 ? 'cupo disponible' : 'cupos disponibles' ?>
-				</span>
+				<?php if (!empty($cat['show_spots'])): ?>
+					<span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+						<?= $freeCount ?> <?= $freeCount === 1 ? 'cupo disponible' : 'cupos disponibles' ?>
+					</span>
+				<?php endif; ?>
 				<button type="button" class="btn btn-sm cn-btn-register" data-open-register data-category-id="<?= e($cat['id']) ?>">
 					Inscribir Equipo
 				</button>
@@ -142,7 +146,9 @@ $renderCategoryBanner = static function (array $cat): void {
 					<button class="nav-link<?= $isFirst ? ' active' : '' ?>" id="cat-tab-<?= e($cat['id']) ?>" data-bs-toggle="pill" data-bs-target="#cat-pane-<?= e($cat['id']) ?>" data-cat-tab="<?= e($cat['id']) ?>" type="button" role="tab" aria-selected="<?= $isFirst ? 'true' : 'false' ?>">
 						<span class="d-flex align-items-center justify-content-between gap-2">
 							<span class="cn-cat-tab-name"><?= e($cat['name']) ?></span>
-							<span class="cn-cat-pill"><?= (int) $cat['total'] ?>/<?= (int) $cat['max_teams'] ?></span>
+							<?php if (!empty($cat['show_spots'])): ?>
+								<span class="cn-cat-pill"><?= (int) $cat['total'] ?>/<?= (int) $cat['max_teams'] ?></span>
+							<?php endif; ?>
 						</span>
 						<span class="cn-cat-tab-meta d-block"><?= e($cat['fee_fmt']) ?> · <?= e($cat['mode_label']) ?></span>
 					</button>

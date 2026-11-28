@@ -856,6 +856,7 @@ final class SiteConfigStorage
                     'min_players'  => 3,
                     'max_players'  => 5,
                     'enabled'      => true,
+                    'show_spots'   => true,
                 ],
             ],
             'updated_at' => null,
@@ -1037,6 +1038,7 @@ final class SiteConfigStorage
                     'min_players'  => $minP,
                     'max_players'  => $maxP,
                     'enabled'      => $bool($cat['enabled'] ?? null, true),
+                    'show_spots'   => $bool($cat['show_spots'] ?? null, true),
                 ];
             }
         }

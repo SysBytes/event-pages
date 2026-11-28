@@ -53,6 +53,13 @@
                 <div class="col-md-2">
                     <button type="submit" class="btn btn-cn-blue btn-sm w-100"><i class="bi bi-plus-lg me-1"></i>Crear</button>
                 </div>
+                <div class="col-12 mt-2">
+                    <input type="hidden" name="cat_show_spots" value="0">
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" role="switch" id="catNewShowSpots" name="cat_show_spots" value="1" checked>
+                        <label class="form-check-label small text-secondary" for="catNewShowSpots">Mostrar leyenda de cupos disponibles en la página</label>
+                    </div>
+                </div>
             </div>
         </form>
 
@@ -118,6 +125,13 @@
                             <div class="col-4">
                                 <label class="form-label small fw-bold mb-1">Máx. roster *</label>
                                 <input type="number" class="form-control form-control-sm tnum" name="cat_max_players" min="1" max="30" required value="<?= (int) $cat['max_players'] ?>">
+                            </div>
+                            <div class="col-12 mt-2">
+                                <input type="hidden" name="cat_show_spots" value="0">
+                                <div class="form-check form-switch mb-0">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="catSpots_<?= e($cid) ?>" name="cat_show_spots" value="1"<?= !empty($cat['show_spots']) ? ' checked' : '' ?>>
+                                    <label class="form-check-label small text-secondary" for="catSpots_<?= e($cid) ?>">Mostrar cupos disponibles</label>
+                                </div>
                             </div>
                         </div>
 

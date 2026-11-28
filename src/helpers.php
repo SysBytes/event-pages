@@ -793,6 +793,7 @@ function validate_category_input(array $post): array
         'min_players'  => (int) $minPlayers,
         'max_players'  => (int) $maxPlayers,
         'enabled'      => ($post['cat_enabled'] ?? '0') === '1',
+        'show_spots'   => ($post['cat_show_spots'] ?? '1') === '1',
     ];
 }
 
