@@ -1,0 +1,13 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Bloquear acceso directo a carpetas sensibles y archivos ocultos
+    RewriteRule ^(src|storage|\.git)(/|$) - [F,L]
+    RewriteRule ^\.env - [F,L]
+
+    # Redirigir todo el tráfico público hacia /public
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+Options -Indexes

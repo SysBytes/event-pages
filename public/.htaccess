@@ -1,0 +1,8 @@
+Options -Indexes -MultiViews
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Ruta amigable para el panel administrativo: /manager -> admin.php
+    RewriteRule ^manager/?$ admin.php [L,QSA]
+</IfModule>

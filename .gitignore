@@ -1,0 +1,21 @@
+# Entorno y secretos
+.env
+.env.local
+.env.*.local
+
+# Datos vivos en JSON y respaldos (se mantienen intactos en Hostinger)
+storage/teams.json
+storage/site_config.json
+storage/backups/*
+!storage/backups/.gitkeep
+
+# Archivos subidos por admin y jugadores (PDF reglas, layout, QR, comprobantes)
+public/uploads/*
+!public/uploads/.gitkeep
+
+# macOS / IDE
+.DS_Store
+.idea/
+.vscode/
+
+/template/
