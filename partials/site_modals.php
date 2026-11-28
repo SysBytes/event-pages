@@ -1,144 +1,144 @@
 <?php
 /** Modales de Reglas (.pdf) y Layout de Cancha (1 a 4 imágenes) en Light Mode. */
-$rulesTitle  = (string) ($site['rules']['title'] ?? 'Reglamento Oficial');
+$rulesTitle = (string) ($site['rules']['title'] ?? 'Reglamento Oficial');
 $layoutTitle = (string) ($site['layout']['title'] ?? 'Layout de Cancha');
 $layoutCount = count($layoutImages);
-$layoutCol   = match ($layoutCount) {
-	1       => 'col-12',
+$layoutCol = match ($layoutCount) {
+	1 => 'col-12',
 	default => 'col-12 col-md-6',
 };
 ?>
 <?php if (!empty($vis['rules_nav']) && $rulesPdf !== null): ?>
-<!-- Modal: Reglamento Oficial (.pdf) -->
-<div class="modal fade cn-modal" id="reglasModal" tabindex="-1" aria-labelledby="reglasModalTitle" aria-hidden="true">
-	<div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
-		<div class="modal-content">
-			<div class="modal-header">
-				<h5 class="modal-title" id="reglasModalTitle"><i class="fa-regular fa-file-pdf text-danger me-2"></i><?= e($rulesTitle) ?></h5>
-				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-			</div>
-			<div class="modal-body bg-white">
-				<?php if ($rulesPdf !== null): ?>
-					<div class="cn-pdf-wrap">
-						<object data="<?= e($rulesPdf) ?>#view=FitH" type="application/pdf" class="cn-pdf-viewer" aria-label="<?= e($rulesTitle) ?>">
-							<iframe src="<?= e($rulesPdf) ?>#view=FitH" class="cn-pdf-viewer" title="<?= e($rulesTitle) ?>"></iframe>
-						</object>
-					</div>
-				<?php else: ?>
-					<div class="text-center py-5 px-3">
-						<i class="fa-regular fa-file-pdf fa-3x text-secondary mb-3 d-block"></i>
-						<h6 class="fw-bold mb-2">Reglamento aún no disponible</h6>
-						<p class="text-muted mb-0">La organización publicará el reglamento oficial en formato PDF próximamente.</p>
-					</div>
-				<?php endif; ?>
-			</div>
-			<div class="modal-footer justify-content-between flex-wrap gap-2">
-				<?php if ($rulesPdf !== null): ?>
-					<div class="d-flex flex-wrap gap-2">
-						<a href="<?= e($rulesPdf) ?>" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">
-							<i class="fa-solid fa-up-right-from-square me-1"></i> Abrir en pestaña nueva
-						</a>
-						<a href="<?= e($rulesPdf) ?>" download class="btn cn-btn-submit btn-sm">
-							<i class="fa-solid fa-download me-1"></i> Descargar PDF
-						</a>
-					</div>
-				<?php else: ?>
-					<span></span>
-				<?php endif; ?>
-				<button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cerrar</button>
+	<!-- Modal: Reglamento Oficial (.pdf) -->
+	<div class="modal fade cn-modal" id="reglasModal" tabindex="-1" aria-labelledby="reglasModalTitle" aria-hidden="true">
+		<div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+			<div class="modal-content">
+				<div class="modal-header">
+					<h5 class="modal-title" id="reglasModalTitle"><i class="fa-regular fa-file-pdf text-danger me-2"></i><?= e($rulesTitle) ?></h5>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+				</div>
+				<div class="modal-body bg-white">
+					<?php if ($rulesPdf !== null): ?>
+						<div class="cn-pdf-wrap">
+							<object data="<?= e($rulesPdf) ?>#view=FitH" type="application/pdf" class="cn-pdf-viewer" aria-label="<?= e($rulesTitle) ?>">
+								<iframe src="<?= e($rulesPdf) ?>#view=FitH" class="cn-pdf-viewer" title="<?= e($rulesTitle) ?>"></iframe>
+							</object>
+						</div>
+					<?php else: ?>
+						<div class="text-center py-5 px-3">
+							<i class="fa-regular fa-file-pdf fa-3x text-secondary mb-3 d-block"></i>
+							<h6 class="fw-bold mb-2">Reglamento aún no disponible</h6>
+							<p class="text-muted mb-0">La organización publicará el reglamento oficial en formato PDF próximamente.</p>
+						</div>
+					<?php endif; ?>
+				</div>
+				<div class="modal-footer justify-content-between flex-wrap gap-2">
+					<?php if ($rulesPdf !== null): ?>
+						<div class="d-flex flex-wrap gap-2">
+							<a href="<?= e($rulesPdf) ?>" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">
+								<i class="fa-solid fa-up-right-from-square me-1"></i> Abrir en pestaña nueva
+							</a>
+							<a href="<?= e($rulesPdf) ?>" download class="btn cn-btn-submit btn-sm">
+								<i class="fa-solid fa-download me-1"></i> Descargar PDF
+							</a>
+						</div>
+					<?php else: ?>
+						<span></span>
+					<?php endif; ?>
+					<button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cerrar</button>
+				</div>
 			</div>
 		</div>
 	</div>
-</div>
 <?php endif; ?>
 
 <?php if (!empty($vis['layout_nav']) && $layoutCount > 0): ?>
-<!-- Modal: Layout de Cancha (1 a 4 imágenes) -->
-<div class="modal fade cn-modal" id="layoutModal" tabindex="-1" aria-labelledby="layoutModalTitle" aria-hidden="true">
-	<div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
-		<div class="modal-content">
-			<div class="modal-header">
-				<h5 class="modal-title" id="layoutModalTitle"><i class="fa-regular fa-map text-primary me-2"></i><?= e($layoutTitle) ?></h5>
-				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-			</div>
-			<div class="modal-body bg-white">
-				<?php if ($layoutCount > 0): ?>
-					<div id="cnLayoutGrid" class="row g-3 justify-content-center">
-						<?php foreach ($layoutImages as $idx => $imgSrc): ?>
-							<div class="<?= e($layoutCol) ?>">
-								<figure class="cn-layout-card mb-0">
-									<button type="button" class="cn-layout-trigger" data-layout-zoom="<?= e($imgSrc) ?>" data-layout-label="Vista <?= $idx + 1 ?> de <?= $layoutCount ?>" aria-label="Ampliar vista <?= $idx + 1 ?>">
-										<img src="<?= e($imgSrc) ?>" alt="<?= e($layoutTitle) ?> — Vista <?= $idx + 1 ?>" class="img-fluid w-100" loading="lazy">
-									</button>
-									<figcaption class="cn-layout-caption d-flex align-items-center justify-content-between">
-										<span>Vista <?= $idx + 1 ?> de <?= $layoutCount ?></span>
-										<button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" data-layout-zoom="<?= e($imgSrc) ?>" data-layout-label="Vista <?= $idx + 1 ?> de <?= $layoutCount ?>">
-											<i class="fa-solid fa-magnifying-glass-plus me-1"></i> Ampliar
+	<!-- Modal: Layout de Cancha (1 a 4 imágenes) -->
+	<div class="modal fade cn-modal" id="layoutModal" tabindex="-1" aria-labelledby="layoutModalTitle" aria-hidden="true">
+		<div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+			<div class="modal-content">
+				<div class="modal-header">
+					<h5 class="modal-title" id="layoutModalTitle"><i class="fa-regular fa-map text-primary me-2"></i><?= e($layoutTitle) ?></h5>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+				</div>
+				<div class="modal-body bg-white">
+					<?php if ($layoutCount > 0): ?>
+						<div id="cnLayoutGrid" class="row g-3 justify-content-center">
+							<?php foreach ($layoutImages as $idx => $imgSrc): ?>
+								<div class="<?= e($layoutCol) ?>">
+									<figure class="cn-layout-card mb-0">
+										<button type="button" class="cn-layout-trigger" data-layout-zoom="<?= e($imgSrc) ?>" data-layout-label="Vista <?= $idx + 1 ?> de <?= $layoutCount ?>" aria-label="Ampliar vista <?= $idx + 1 ?>">
+											<img src="<?= e($imgSrc) ?>" alt="<?= e($layoutTitle) ?> — Vista <?= $idx + 1 ?>" class="img-fluid w-100" loading="lazy">
 										</button>
-									</figcaption>
-								</figure>
-							</div>
-						<?php endforeach; ?>
-					</div>
+										<figcaption class="cn-layout-caption d-flex align-items-center justify-content-between">
+											<span>Vista <?= $idx + 1 ?> de <?= $layoutCount ?></span>
+											<button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" data-layout-zoom="<?= e($imgSrc) ?>" data-layout-label="Vista <?= $idx + 1 ?> de <?= $layoutCount ?>">
+												<i class="fa-solid fa-magnifying-glass-plus me-1"></i> Ampliar
+											</button>
+										</figcaption>
+									</figure>
+								</div>
+							<?php endforeach; ?>
+						</div>
 
-					<!-- Vista ampliada dentro del mismo modal (Light Mode) -->
-					<div id="cnLayoutZoom" class="d-none">
-						<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-							<button type="button" class="btn btn-sm btn-outline-secondary" id="cnLayoutZoomBack">
-								<i class="fa-solid fa-arrow-left me-1"></i> Volver a todas las vistas
-							</button>
-							<span class="small fw-semibold text-secondary" id="cnLayoutZoomLabel"></span>
-							<a href="#" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary" id="cnLayoutZoomRaw">
-								<i class="fa-solid fa-up-right-from-square me-1"></i> Abrir tamaño original
-							</a>
+						<!-- Vista ampliada dentro del mismo modal (Light Mode) -->
+						<div id="cnLayoutZoom" class="d-none">
+							<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+								<button type="button" class="btn btn-sm btn-outline-secondary" id="cnLayoutZoomBack">
+									<i class="fa-solid fa-arrow-left me-1"></i> Volver a todas las vistas
+								</button>
+								<span class="small fw-semibold text-secondary" id="cnLayoutZoomLabel"></span>
+								<a href="#" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary" id="cnLayoutZoomRaw">
+									<i class="fa-solid fa-up-right-from-square me-1"></i> Abrir tamaño original
+								</a>
+							</div>
+							<div class="cn-layout-zoom-box text-center">
+								<img src="" alt="<?= e($layoutTitle) ?>" id="cnLayoutZoomImg" class="img-fluid rounded">
+							</div>
 						</div>
-						<div class="cn-layout-zoom-box text-center">
-							<img src="" alt="<?= e($layoutTitle) ?>" id="cnLayoutZoomImg" class="img-fluid rounded">
+					<?php else: ?>
+						<div class="text-center py-5 px-3">
+							<i class="fa-regular fa-map fa-3x text-secondary mb-3 d-block"></i>
+							<h6 class="fw-bold mb-2">Layout aún no disponible</h6>
+							<p class="text-muted mb-0">La organización publicará las vistas del layout de cancha próximamente.</p>
 						</div>
-					</div>
-				<?php else: ?>
-					<div class="text-center py-5 px-3">
-						<i class="fa-regular fa-map fa-3x text-secondary mb-3 d-block"></i>
-						<h6 class="fw-bold mb-2">Layout aún no disponible</h6>
-						<p class="text-muted mb-0">La organización publicará las vistas del layout de cancha próximamente.</p>
-					</div>
-				<?php endif; ?>
-			</div>
-			<div class="modal-footer">
-				<button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cerrar</button>
+					<?php endif; ?>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cerrar</button>
+				</div>
 			</div>
 		</div>
 	</div>
-</div>
-<script>
-	(function () {
-		var modal = document.getElementById('layoutModal');
-		var grid  = document.getElementById('cnLayoutGrid');
-		var zoom  = document.getElementById('cnLayoutZoom');
-		if (!modal || !grid || !zoom) return;
-		var img   = document.getElementById('cnLayoutZoomImg');
-		var label = document.getElementById('cnLayoutZoomLabel');
-		var raw   = document.getElementById('cnLayoutZoomRaw');
-		var back  = document.getElementById('cnLayoutZoomBack');
+	<script>
+		(function () {
+			var modal = document.getElementById('layoutModal');
+			var grid = document.getElementById('cnLayoutGrid');
+			var zoom = document.getElementById('cnLayoutZoom');
+			if (!modal || !grid || !zoom) return;
+			var img = document.getElementById('cnLayoutZoomImg');
+			var label = document.getElementById('cnLayoutZoomLabel');
+			var raw = document.getElementById('cnLayoutZoomRaw');
+			var back = document.getElementById('cnLayoutZoomBack');
 
-		function closeZoom() {
-			zoom.classList.add('d-none');
-			grid.classList.remove('d-none');
-		}
-		modal.addEventListener('click', function (e) {
-			var btn = e.target.closest('[data-layout-zoom]');
-			if (!btn) return;
-			var src = btn.getAttribute('data-layout-zoom') || '';
-			img.src = src;
-			raw.href = src;
-			label.textContent = btn.getAttribute('data-layout-label') || '';
-			grid.classList.add('d-none');
-			zoom.classList.remove('d-none');
-		});
-		if (back) back.addEventListener('click', closeZoom);
-		modal.addEventListener('hidden.bs.modal', closeZoom);
-	})();
-</script>
+			function closeZoom() {
+				zoom.classList.add('d-none');
+				grid.classList.remove('d-none');
+			}
+			modal.addEventListener('click', function (e) {
+				var btn = e.target.closest('[data-layout-zoom]');
+				if (!btn) return;
+				var src = btn.getAttribute('data-layout-zoom') || '';
+				img.src = src;
+				raw.href = src;
+				label.textContent = btn.getAttribute('data-layout-label') || '';
+				grid.classList.add('d-none');
+				zoom.classList.remove('d-none');
+			});
+			if (back) back.addEventListener('click', closeZoom);
+			modal.addEventListener('hidden.bs.modal', closeZoom);
+		})();
+	</script>
 <?php endif; ?>
 
 <!-- Modal: Pago Manual (Cuenta de Ahorros, Bre-B, Código QR) en Light Mode -->
@@ -151,14 +151,24 @@ $layoutCol   = match ($layoutCount) {
 			</div>
 			<div class="modal-body bg-white">
 				<div class="cn-pay-summary d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-					<div>
-						<div class="small text-secondary text-uppercase fw-bold">Equipo</div>
-						<div class="fw-bold fs-6" id="payTeamName">—</div>
-						<div class="small text-secondary">Referencia: <code id="payTeamRef">—</code></div>
+					<div class="fs-6 lh-sm">
+						<div>
+							<strong class="text-dark">Equipo:</strong>
+							<span class="fw-normal fst-italic text-dark" id="payTeamName">—</span>
+							<span class="fw-normal fst-italic text-secondary small">(<span id="payTeamRef">—</span>)</span>
+						</div>
+						<div class="mt-1 d-none" id="payCatLine">
+							<strong class="text-dark">Categoría:</strong>
+							<span class="fw-normal fst-italic text-dark" id="payTeamCat"></span>
+						</div>
+						<div class="mt-1 d-none" id="payPlayerLine">
+							<strong class="text-dark">Jugador:</strong>
+							<span class="fw-normal fst-italic text-dark" id="payPlayerName"></span>
+						</div>
 					</div>
 					<div class="text-md-end">
 						<div class="small text-secondary text-uppercase fw-bold">Valor inscripción</div>
-						<div class="fw-bold fs-5 text-dark"><?= e($fee) ?> <small class="fw-normal text-secondary">COP</small></div>
+						<div class="fw-bold fs-5 text-dark"><span id="payTeamFee"><?= e($fee) ?></span> <small class="fw-normal text-secondary" id="payFeeMode">COP</small></div>
 					</div>
 				</div>
 
@@ -169,7 +179,8 @@ $layoutCol   = match ($layoutCount) {
 				<?php else: ?>
 					<?php $methodKeys = array_keys($enabledPayments); ?>
 					<ul class="nav nav-pills gap-2 mb-3" id="payMethodTabs" role="tablist">
-						<?php foreach ($enabledPayments as $mKey => $m): $isFirst = $mKey === $methodKeys[0]; ?>
+						<?php foreach ($enabledPayments as $mKey => $m):
+							$isFirst = $mKey === $methodKeys[0]; ?>
 							<li class="nav-item" role="presentation">
 								<button class="nav-link<?= $isFirst ? ' active' : '' ?>" id="tab-<?= e($mKey) ?>" data-bs-toggle="pill" data-bs-target="#pane-<?= e($mKey) ?>" data-pay-method="<?= e($mKey) ?>" type="button" role="tab">
 									<?= e($m['label'] ?? payment_method_label($mKey)) ?>
@@ -179,7 +190,8 @@ $layoutCol   = match ($layoutCount) {
 					</ul>
 
 					<div class="tab-content mb-4">
-						<?php foreach ($enabledPayments as $mKey => $m): $isFirst = $mKey === $methodKeys[0]; ?>
+						<?php foreach ($enabledPayments as $mKey => $m):
+							$isFirst = $mKey === $methodKeys[0]; ?>
 							<div class="tab-pane fade<?= $isFirst ? ' show active' : '' ?>" id="pane-<?= e($mKey) ?>" role="tabpanel">
 								<div class="cn-pay-panel">
 									<?php if ($mKey === 'savings_account'): ?>
@@ -259,6 +271,7 @@ $layoutCol   = match ($layoutCount) {
 						<h6 class="fw-bold text-uppercase small mb-2">Subir comprobante de pago</h6>
 						<div class="alert d-none" id="paymentReportAlert" role="alert"></div>
 						<input type="hidden" name="team_id" id="payTeamId" value="">
+						<input type="hidden" name="player_id" id="payPlayerId" value="">
 						<input type="hidden" name="payment_method" id="payMethodInput" value="<?= e($methodKeys[0]) ?>">
 
 						<input type="file" class="d-none" id="payReceipt" name="receipt" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">

@@ -32,6 +32,16 @@
 				<div class="alert d-none" id="teamFormAlert" role="alert"></div>
 				<p class="small text-muted d-none" id="teamRefLine">Código de referencia: <strong id="teamRefCode"></strong></p>
 				<div class="row g-3">
+					<?php $catsForSelect = $enabledCategories ?? []; ?>
+					<div class="col-12<?= count($catsForSelect) <= 1 ? ' d-none' : '' ?>" id="tfCategoryWrap">
+						<label class="form-label" for="tfCategory">Categoría *</label>
+						<select class="form-select" id="tfCategory" name="category_id">
+							<?php foreach ($catsForSelect as $cat): ?>
+								<option value="<?= e($cat['id']) ?>"><?= e($cat['name']) ?></option>
+							<?php endforeach; ?>
+						</select>
+						<div class="form-text" id="tfCategoryInfo"></div>
+					</div>
 					<div class="col-12">
 						<label class="form-label" for="tfName">Nombre del equipo *</label>
 						<input type="text" class="form-control" id="tfName" name="name" maxlength="50" required>
@@ -52,7 +62,7 @@
 				</div>
 
 				<div class="d-flex align-items-center justify-content-between mt-4 mb-2">
-					<h6 class="cn-roster-h mb-0"><i class="fa-solid fa-users me-1 text-primary"></i> Jugadores <small>(mínimo 3, máximo 5)</small></h6>
+					<h6 class="cn-roster-h mb-0"><i class="fa-solid fa-users me-1 text-primary"></i> Jugadores <small id="tfRosterLimits">(mínimo 3, máximo 5)</small></h6>
 					<button type="button" class="btn btn-sm btn-outline-secondary" id="addPlayerBtn">+ Agregar jugador</button>
 				</div>
 				<div id="playersWrap"></div>

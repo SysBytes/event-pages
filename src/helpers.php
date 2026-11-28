@@ -11,7 +11,7 @@ date_default_timezone_set('America/Bogota');
 function team_service(): TeamService
 {
     static $svc = null;
-    return $svc ??= new TeamService(storage(), (int) (config('event')['max_teams'] ?? 16));
+    return $svc ??= new TeamService(storage(), (int) (config('event')['max_teams'] ?? 16), site_config_storage());
 }
 
 /** Inicia la sesión (solo para el token CSRF) con cookie endurecida. */
@@ -48,11 +48,12 @@ function csrf_verify(?string $token): bool
 /** HTML de la lista de equipos + resumen de cupos (usado por la página y la API). */
 function render_teams_list(): string
 {
-    $ev    = config('event');
-    $teams = storage()->all();
-    $sum   = team_summary($teams);
-    $free  = max(0, $sum['max'] - $sum['total']);
-    $fee   = money($ev['fee']);
+    $ev        = config('event');
+    $teams     = storage()->all();
+    $catGroups = categories_for_teams_list($teams);
+    $sum       = team_summary($teams);
+    $free      = max(0, $sum['max'] - $sum['total']);
+    $fee       = money($ev['fee']);
     ob_start();
     include dirname(__DIR__) . '/partials/teams_list.php';
     return (string) ob_get_clean();
@@ -749,6 +750,147 @@ function admin_delete_sponsor(string $id): string
     return $oldName !== '' ? "Sponsor «{$oldName}» eliminado." : 'Sponsor eliminado.';
 }
 
+/** Etiqueta legible de la modalidad de cobro de una categoría. */
+function pricing_mode_label(string $mode): string
+{
+    return $mode === 'per_player' ? 'Por jugador' : 'Por equipo';
+}
+
+/** Valida los campos de una categoría del torneo y devuelve el array normalizado. */
+function validate_category_input(array $post): array
+{
+    $name = is_string($post['cat_name'] ?? null) ? trim(preg_replace('/\s+/u', ' ', $post['cat_name']) ?? '') : '';
+    if ($name === '') {
+        throw new InvalidArgumentException('El nombre de la categoría es obligatorio.');
+    }
+    if (mb_strlen($name, 'UTF-8') > 60) {
+        throw new InvalidArgumentException('El nombre de la categoría no puede superar 60 caracteres.');
+    }
+    $mode = ($post['cat_pricing_mode'] ?? '') === 'per_player' ? 'per_player' : 'per_team';
+
+    $feeRaw = is_string($post['cat_fee_cop'] ?? null) ? preg_replace('/[.\s,$]/', '', $post['cat_fee_cop']) : '';
+    if ($feeRaw === '' || !ctype_digit($feeRaw) || (int) $feeRaw < 1000 || (int) $feeRaw > 10000000) {
+        throw new InvalidArgumentException('El costo de inscripción debe ser un valor entero entre $1.000 y $10.000.000 COP.');
+    }
+    $maxTeams = filter_var($post['cat_max_teams'] ?? null, FILTER_VALIDATE_INT);
+    if ($maxTeams === false || $maxTeams < 1 || $maxTeams > 500) {
+        throw new InvalidArgumentException('La capacidad máxima de equipos debe estar entre 1 y 500.');
+    }
+    $minPlayers = filter_var($post['cat_min_players'] ?? null, FILTER_VALIDATE_INT);
+    $maxPlayers = filter_var($post['cat_max_players'] ?? null, FILTER_VALIDATE_INT);
+    if ($minPlayers === false || $minPlayers < 1 || $minPlayers > 30) {
+        throw new InvalidArgumentException('El mínimo de jugadores por roster debe estar entre 1 y 30.');
+    }
+    if ($maxPlayers === false || $maxPlayers < $minPlayers || $maxPlayers > 30) {
+        throw new InvalidArgumentException('El máximo de jugadores debe ser igual o mayor al mínimo (hasta 30).');
+    }
+
+    return [
+        'name'         => $name,
+        'pricing_mode' => $mode,
+        'fee_cop'      => (int) $feeRaw,
+        'max_teams'    => (int) $maxTeams,
+        'min_players'  => (int) $minPlayers,
+        'max_players'  => (int) $maxPlayers,
+        'enabled'      => ($post['cat_enabled'] ?? '0') === '1',
+    ];
+}
+
+/** Agrega una nueva categoría al torneo en storage/site_config.json. */
+function admin_add_category(array $post): string
+{
+    $data  = validate_category_input($post);
+    $store = site_config_storage();
+
+    $store->mutate(static function (array $cfg) use ($data): array {
+        $list = is_array($cfg['categories'] ?? null) ? $cfg['categories'] : [];
+        if (count($list) >= 20) {
+            throw new InvalidArgumentException('Has alcanzado el máximo de 20 categorías.');
+        }
+        foreach ($list as $c) {
+            if (mb_strtolower((string) ($c['name'] ?? ''), 'UTF-8') === mb_strtolower($data['name'], 'UTF-8')) {
+                throw new InvalidArgumentException("Ya existe una categoría llamada «{$data['name']}».");
+            }
+        }
+        $list[] = ['id' => 'cat_' . bin2hex(random_bytes(5))] + $data;
+        $cfg['categories'] = $list;
+        return $cfg;
+    }, admin_actor());
+
+    return "Categoría «{$data['name']}» creada correctamente.";
+}
+
+/** Edita una categoría existente en storage/site_config.json. */
+function admin_update_category(array $post): string
+{
+    $id = is_string($post['cat_id'] ?? null) ? trim($post['cat_id']) : '';
+    if ($id === '') {
+        throw new InvalidArgumentException('Categoría no válida.');
+    }
+    $data  = validate_category_input($post);
+    $store = site_config_storage();
+
+    $store->mutate(static function (array $cfg) use ($id, $data): array {
+        $list = is_array($cfg['categories'] ?? null) ? $cfg['categories'] : [];
+        $idx  = null;
+        foreach ($list as $i => $c) {
+            if (($c['id'] ?? '') === $id) {
+                $idx = $i;
+            } elseif (mb_strtolower((string) ($c['name'] ?? ''), 'UTF-8') === mb_strtolower($data['name'], 'UTF-8')) {
+                throw new InvalidArgumentException("Ya existe otra categoría llamada «{$data['name']}».");
+            }
+        }
+        if ($idx === null) {
+            throw new InvalidArgumentException('No se encontró la categoría seleccionada.');
+        }
+        $list[$idx] = ['id' => $id] + $data;
+        $cfg['categories'] = $list;
+        return $cfg;
+    }, admin_actor());
+
+    return "Categoría «{$data['name']}» actualizada correctamente.";
+}
+
+/** Elimina una categoría si no es la última y no tiene equipos inscritos. */
+function admin_delete_category(string $id): string
+{
+    $id = trim($id);
+    if ($id === '') {
+        throw new InvalidArgumentException('Categoría no válida.');
+    }
+    foreach (storage()->all() as $t) {
+        if (($t['category_id'] ?? '') === $id) {
+            throw new InvalidArgumentException('No se puede eliminar esta categoría porque ya tiene equipos inscritos. Puedes desactivarla en su lugar.');
+        }
+    }
+
+    $store   = site_config_storage();
+    $oldName = '';
+    $store->mutate(static function (array $cfg) use ($id, &$oldName): array {
+        $list = is_array($cfg['categories'] ?? null) ? $cfg['categories'] : [];
+        if (count($list) <= 1) {
+            throw new InvalidArgumentException('Debe existir al menos una categoría activa en el torneo.');
+        }
+        $next  = [];
+        $found = false;
+        foreach ($list as $c) {
+            if (($c['id'] ?? '') === $id) {
+                $oldName = (string) ($c['name'] ?? '');
+                $found   = true;
+                continue;
+            }
+            $next[] = $c;
+        }
+        if (!$found) {
+            throw new InvalidArgumentException('No se encontró la categoría seleccionada.');
+        }
+        $cfg['categories'] = $next;
+        return $cfg;
+    }, admin_actor());
+
+    return $oldName !== '' ? "Categoría «{$oldName}» eliminada." : 'Categoría eliminada.';
+}
+
 /** Metadatos de visualización por estado. */
 function status_meta(string $status): array
 {
@@ -759,11 +901,54 @@ function status_meta(string $status): array
     };
 }
 
+/** Agrupa los equipos por categoría (activas o con equipos inscritos) para la landing. */
+function categories_for_teams_list(array $teams): array
+{
+    $all = site_config_storage()->categories();
+    if ($all === []) {
+        return [];
+    }
+    $validIds = array_column($all, 'id');
+    $defaultId = $all[0]['id'];
+    $byCat = [];
+    foreach ($teams as $t) {
+        $cid = (string) ($t['category_id'] ?? '');
+        if (!in_array($cid, $validIds, true)) {
+            $cid = $defaultId;
+        }
+        $byCat[$cid][] = $t;
+    }
+
+    $groups = [];
+    foreach ($all as $cat) {
+        $cid = $cat['id'];
+        $catTeams = $byCat[$cid] ?? [];
+        if (empty($cat['enabled']) && $catTeams === []) {
+            continue;
+        }
+        $total     = count($catTeams);
+        $confirmed = count(array_filter($catTeams, static fn(array $t): bool => ($t['status'] ?? '') === 'confirmado'));
+        $groups[]  = $cat + [
+            'teams'      => $catTeams,
+            'total'      => $total,
+            'confirmed'  => $confirmed,
+            'free'       => max(0, (int) $cat['max_teams'] - $total),
+            'fee_fmt'    => money((int) $cat['fee_cop']),
+            'mode_label' => pricing_mode_label((string) $cat['pricing_mode']),
+        ];
+    }
+    return $groups;
+}
+
 /** Resumen de cupos para la cabecera de la sección. */
 function team_summary(array $teams): array
 {
     $confirmed = count(array_filter($teams, fn($t) => ($t['status'] ?? '') === 'confirmado'));
-    return ['total' => count($teams), 'confirmed' => $confirmed, 'max' => (int) config('event')['max_teams']];
+    $enabled   = site_config_storage()->categories(null, true);
+    $max       = $enabled !== []
+        ? array_sum(array_map(static fn(array $c): int => (int) ($c['max_teams'] ?? 0), $enabled))
+        : (int) config('event')['max_teams'];
+    return ['total' => count($teams), 'confirmed' => $confirmed, 'max' => $max];
 }
 
 /** Muestra la galería N días después de la fecha del evento (zona horaria Bogotá). */
@@ -851,27 +1036,93 @@ function admin_logout(): void
     session_regenerate_id(true);
 }
 
-/** Métricas del dashboard administrativo. */
+/** Métricas del dashboard administrativo (por equipo y por jugador según categoría). */
 function admin_metrics(array $teams): array
 {
     $counts = ['confirmado' => 0, 'confirmando' => 0, 'pendiente' => 0];
+    $evCfg = config('event');
+    $cats = site_config_storage()->categories(site_config());
+    $catsById = [];
+    foreach ($cats as $c) {
+        $catsById[(string) $c['id']] = $c;
+    }
+    $fallbackCat = $cats[0] ?? [
+        'id'           => 'cat_default',
+        'name'         => 'General',
+        'pricing_mode' => 'per_team',
+        'fee_cop'      => (int) ($evCfg['fee'] ?? 360000),
+        'max_teams'    => (int) ($evCfg['max_teams'] ?? 16),
+        'enabled'      => true,
+    ];
+
+    $enabledMax = 0;
+    $allMax = 0;
+    foreach ($cats as $c) {
+        $cMax = (int) ($c['max_teams'] ?? 0);
+        $allMax += $cMax;
+        if (!empty($c['enabled'])) {
+            $enabledMax += $cMax;
+        }
+    }
+    $max = $enabledMax > 0 ? $enabledMax : ($allMax > 0 ? $allMax : (int) ($evCfg['max_teams'] ?? 16));
+
+    $revenue = 0;
+    $confirmedTeamsPaid = 0;
+    $confirmedPlayersPaid = 0;
+
     foreach ($teams as $t) {
         $st = (string) ($t['status'] ?? 'pendiente');
         if (isset($counts[$st])) {
             $counts[$st]++;
         }
+
+        $cat = $catsById[(string) ($t['category_id'] ?? '')] ?? $fallbackCat;
+        $mode = (string) ($cat['pricing_mode'] ?? 'per_team');
+        $catFee = (int) ($cat['fee_cop'] ?? 0);
+
+        if ($mode === 'per_player') {
+            $paidPlayers = 0;
+            foreach ((array) ($t['roster'] ?? []) as $p) {
+                if ((string) ($p['payment_status'] ?? 'pendiente') === 'confirmado') {
+                    $paidPlayers++;
+                }
+            }
+            $confirmedPlayersPaid += $paidPlayers;
+            $revenue += $paidPlayers * $catFee;
+        } elseif ($st === 'confirmado') {
+            $confirmedTeamsPaid++;
+            $revenue += $catFee;
+        }
     }
-    $fee = (int) (config('event')['fee'] ?? 360000);
-    $max = (int) (config('event')['max_teams'] ?? 16);
+
+    if ($confirmedTeamsPaid > 0 && $confirmedPlayersPaid > 0) {
+        $revenueSubtitle = "{$confirmedTeamsPaid} eq. + {$confirmedPlayersPaid} jug. confirmados";
+    } elseif ($confirmedPlayersPaid > 0) {
+        $revenueSubtitle = $confirmedPlayersPaid === 1
+            ? '1 jugador confirmado'
+            : "{$confirmedPlayersPaid} jugadores confirmados";
+    } elseif ($confirmedTeamsPaid > 0) {
+        $revenueSubtitle = $confirmedTeamsPaid === 1
+            ? '1 equipo confirmado'
+            : "{$confirmedTeamsPaid} equipos confirmados";
+    } else {
+        $revenueSubtitle = 'Sin pagos confirmados';
+    }
+
+    $fee = (int) ($fallbackCat['fee_cop'] ?? ($evCfg['fee'] ?? 360000));
+
     return [
-        'total'       => count($teams),
-        'max'         => $max,
-        'confirmado'  => $counts['confirmado'],
-        'confirmando' => $counts['confirmando'],
-        'pendiente'   => $counts['pendiente'],
-        'fee'         => $fee,
-        'revenue'     => $counts['confirmado'] * $fee,
-        'revenue_fmt' => money($counts['confirmado'] * $fee),
+        'total'                  => count($teams),
+        'max'                    => $max,
+        'confirmado'             => $counts['confirmado'],
+        'confirmando'            => $counts['confirmando'],
+        'pendiente'              => $counts['pendiente'],
+        'fee'                    => $fee,
+        'revenue'                => $revenue,
+        'revenue_fmt'            => money($revenue),
+        'confirmed_teams_paid'   => $confirmedTeamsPaid,
+        'confirmed_players_paid' => $confirmedPlayersPaid,
+        'revenue_subtitle'       => $revenueSubtitle,
     ];
 }
 

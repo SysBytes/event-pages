@@ -28,7 +28,7 @@
         <div class="stat-card accent-green">
             <div class="stat-label">Recaudo Confirmado</div>
             <div class="stat-val tnum" id="mRevenue"><?= e($metrics['revenue_fmt']) ?></div>
-            <div class="small text-secondary tnum"><?= e(money($metrics['fee'])) ?> COP por confirmado</div>
+            <div class="small text-secondary tnum" id="mRevenueSub"><?= e($metrics['revenue_subtitle']) ?></div>
         </div>
     </div>
 </div>
@@ -47,7 +47,7 @@
         <div class="col-lg-5">
             <div class="input-group input-group-sm">
                 <span class="input-group-text bg-white"><i class="bi bi-search text-secondary"></i></span>
-                <input type="search" class="form-control" id="adminSearch" placeholder="Buscar por equipo, capitán, correo o COPA-NAV-...">
+                <input type="search" class="form-control" id="adminSearch" placeholder="Buscar por equipo, categoría, capitán, correo o referencia...">
             </div>
         </div>
     </div>

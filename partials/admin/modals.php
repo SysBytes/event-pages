@@ -13,11 +13,19 @@
                 <div class="alert d-none" id="aeAlert" role="alert"></div>
                 <input type="hidden" id="aeId">
                 <div class="row g-3">
-                    <div class="col-md-8">
+                    <div class="col-md-5">
                         <label class="form-label small fw-bold" for="aeName">Nombre del equipo *</label>
                         <input type="text" class="form-control form-control-sm" id="aeName" maxlength="50" required>
                     </div>
                     <div class="col-md-4">
+                        <label class="form-label small fw-bold" for="aeCategory">Categoría *</label>
+                        <select class="form-select form-select-sm" id="aeCategory">
+                            <?php foreach (($site['categories'] ?? []) as $cat): ?>
+                                <option value="<?= e($cat['id']) ?>"><?= e($cat['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
                         <label class="form-label small fw-bold" for="aeStatus">Estado *</label>
                         <select class="form-select form-select-sm" id="aeStatus">
                             <option value="pendiente">Pendiente de Pago</option>
@@ -40,7 +48,7 @@
                 </div>
 
                 <div class="d-flex align-items-center justify-content-between mt-4 mb-2">
-                    <h6 class="small fw-bold text-uppercase mb-0"><i class="bi bi-people-fill text-primary me-1"></i> Jugadores <span class="text-secondary fw-normal text-lowercase">(mínimo 3, máximo 5)</span></h6>
+                    <h6 class="small fw-bold text-uppercase mb-0"><i class="bi bi-people-fill text-primary me-1"></i> Jugadores <span class="text-secondary fw-normal text-lowercase" id="aeRosterLimits">(mínimo 3, máximo 5)</span></h6>
                     <button type="button" class="btn btn-sm btn-outline-secondary" id="aeAddPlayer">+ Agregar jugador</button>
                 </div>
                 <div id="aePlayersWrap"></div>
@@ -118,6 +126,39 @@
                         <i class="bi bi-check-circle me-1"></i>Confirmar pago
                     </button>
                 </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Pagos Individuales por Jugador (categorías per_player) -->
+<div class="modal fade" id="adminRosterPaymentsModal" tabindex="-1" aria-labelledby="arpModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title font-display mb-0" id="arpModalTitle"><i class="bi bi-people-fill text-primary me-2"></i>Pagos del Roster</h5>
+                    <small class="text-secondary" id="arpSubtitle">—</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body bg-white">
+                <div class="alert d-none py-2 small" id="arpAlert" role="alert"></div>
+                <div class="border rounded p-3 bg-light mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div>
+                        <strong id="arpTeamName">—</strong> <code class="ms-1" id="arpTeamRef"></code>
+                        <div class="small text-secondary" id="arpFeeInfo">—</div>
+                    </div>
+                    <div class="text-end">
+                        <span id="arpStatusBadge" class="status-pill">—</span>
+                        <div class="small text-secondary mt-1" id="arpProgress">0/0 confirmados</div>
+                    </div>
+                </div>
+                <div id="arpList" class="d-flex flex-column gap-2"></div>
+                <div class="form-text mt-3">El equipo pasa automáticamente a <strong>Confirmado</strong> cuando el 100% de su roster está confirmado.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cerrar</button>
             </div>
         </div>
     </div>

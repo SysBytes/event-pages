@@ -30,8 +30,37 @@ final class TeamService
     public const MAX_PLAYERS  = 5;
     private const HISTORY_MAX = 10;
 
-    public function __construct(private readonly JsonStorage $storage, private readonly int $maxTeams = 16)
+    public function __construct(
+        private readonly JsonStorage $storage,
+        private readonly int $maxTeams = 16,
+        private readonly ?SiteConfigStorage $siteConfig = null
+    ) {
+    }
+
+    /** Resuelve y valida una categoría desde site_config.json (o usa valores de respaldo). */
+    private function resolveCategory(?string $categoryId, bool $requireEnabled = false): array
     {
+        if ($this->siteConfig === null) {
+            return [
+                'id'           => 'cat_default',
+                'name'         => 'General',
+                'pricing_mode' => 'per_team',
+                'fee_cop'      => 0,
+                'max_teams'    => $this->maxTeams,
+                'min_players'  => self::MIN_STARTERS,
+                'max_players'  => self::MAX_PLAYERS,
+                'enabled'      => true,
+            ];
+        }
+        $cid = trim((string) $categoryId);
+        $cat = $cid === '' ? $this->siteConfig->defaultCategory() : $this->siteConfig->findCategory($cid);
+        if ($cat === null) {
+            throw new TeamValidationException('La categoría seleccionada no existe.', ['category_id' => 'Categoría no válida.'], 422);
+        }
+        if ($requireEnabled && empty($cat['enabled'])) {
+            throw new TeamValidationException("La categoría «{$cat['name']}» no está disponible para inscripciones.", ['category_id' => 'Categoría cerrada.'], 409);
+        }
+        return $cat;
     }
 
     /** Correo siempre en minúsculas y sin espacios en los extremos. */
@@ -46,6 +75,7 @@ final class TeamService
         return [
             'id'             => $team['id'],
             'reference_code' => $team['reference_code'],
+            'category_id'    => (string) ($team['category_id'] ?? 'cat_default'),
             'name'           => $team['name'],
             'captain_name'   => $team['captain_name'],
             'captain_phone'  => $team['captain_phone'],
@@ -72,6 +102,8 @@ final class TeamService
     /** Registra un equipo nuevo con estado "pendiente". */
     public function register(array $in): array
     {
+        $cat = $this->resolveCategory(is_string($in['category_id'] ?? null) ? $in['category_id'] : null, true);
+
         $errors = [];
         $name    = $this->cleanText($in['name'] ?? '', 3, 50, 'name', 'Nombre del equipo', $errors);
         $captain = $this->cleanText($in['captain_name'] ?? '', 3, 60, 'captain_name', 'Nombre del capitán', $errors);
@@ -80,16 +112,22 @@ final class TeamService
             $errors['captain_email'] = 'Ingresa un correo electrónico válido.';
         }
         $phone  = $this->cleanPhone($in['captain_phone'] ?? '', $errors);
-        $roster = $this->cleanRoster($in['roster'] ?? [], $errors, $captain);
+        $roster = $this->cleanRoster($in['roster'] ?? [], $errors, $captain, (int) $cat['min_players'], (int) $cat['max_players']);
         if ($errors) {
             throw new TeamValidationException('Revisa los campos marcados.', $errors);
         }
 
         $created = null;
-        $max = $this->maxTeams;
-        $this->storage->mutate(function (array $teams) use (&$created, $name, $captain, $email, $phone, $roster, $max): array {
-            if (count($teams) >= $max) {
-                throw new TeamValidationException('Los cupos del torneo están completos.', ['_' => 'Cupos agotados.'], 409);
+        $catId   = (string) $cat['id'];
+        $catName = (string) $cat['name'];
+        $max     = (int) $cat['max_teams'];
+        $this->storage->mutate(function (array $teams) use (&$created, $catId, $catName, $name, $captain, $email, $phone, $roster, $max): array {
+            $inCat = count(array_filter(
+                $teams,
+                static fn(array $t): bool => ($t['category_id'] ?? 'cat_default') === $catId
+            ));
+            if ($inCat >= $max) {
+                throw new TeamValidationException("Los cupos de la categoría «{$catName}» están completos.", ['category_id' => 'Cupos agotados en esta categoría.'], 409);
             }
             foreach ($teams as $t) {
                 if ($t['captain_email'] !== '' && $t['captain_email'] === $email) {
@@ -105,15 +143,23 @@ final class TeamService
             }
 
             $now = JsonStorage::now();
+            $initialRoster = array_map(static fn(array $p): array => [
+                'id'             => 'pl_' . bin2hex(random_bytes(4)),
+                'name'           => $p['name'],
+                'role'           => 'jugador',
+                'payment_status' => 'pendiente',
+                'payment_report' => null,
+            ], $roster);
             $created = [
                 'id'               => $this->uniqueId($teams),
                 'reference_code'   => $this->uniqueReference($teams),
+                'category_id'      => $catId,
                 'name'             => $name,
                 'captain_name'     => $captain,
                 'captain_email'    => $email,
                 'captain_phone'    => $phone,
                 'status'           => 'pendiente',
-                'roster'           => $roster,
+                'roster'           => $initialRoster,
                 'created_at'       => $now,
                 'updated_at'       => $now,
                 'updated_by_email' => $email,
@@ -139,18 +185,26 @@ final class TeamService
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new TeamValidationException('Ingresa un correo electrónico válido.', ['captain_email' => 'Correo no válido.']);
         }
+        $existing = $this->findByEmail($email);
+        if ($existing === null) {
+            throw new TeamValidationException('No encontramos un equipo con ese correo.', ['captain_email' => 'Sin equipo para este correo.'], 404);
+        }
+        $cat = $this->resolveCategory((string) ($existing['category_id'] ?? 'cat_default'), false);
+        $minP = (int) $cat['min_players'];
+        $maxP = (int) $cat['max_players'];
 
         $errors = [];
         $name   = $this->cleanText($in['name'] ?? '', 3, 50, 'name', 'Nombre del equipo', $errors);
         $phone  = $this->cleanPhone($in['captain_phone'] ?? '', $errors);
-        $roster = $this->cleanRoster($in['roster'] ?? [], $errors);
+        $roster = $this->cleanRoster($in['roster'] ?? [], $errors, null, $minP, $maxP);
         if ($errors) {
             throw new TeamValidationException('Revisa los campos marcados.', $errors);
         }
 
         $result = null;
         $changedOut = [];
-        $this->storage->mutate(function (array $teams) use (&$result, &$changedOut, $email, $by, $name, $phone, $roster): array {
+        $isPerPlayer = ($cat['pricing_mode'] ?? 'per_team') === 'per_player';
+        $this->storage->mutate(function (array $teams) use (&$result, &$changedOut, $email, $by, $name, $phone, $roster, $maxP, $isPerPlayer): array {
             $idx = null;
             foreach ($teams as $i => $t) {
                 if ($t['captain_email'] === $email) {
@@ -169,9 +223,11 @@ final class TeamService
 
             $team = $teams[$idx];
             $teamRoster = $this->prependCaptain($roster, $team['captain_name']);
-            if (count($teamRoster) > self::MAX_PLAYERS) {
-                throw new TeamValidationException('Revisa los campos marcados.', ['roster' => 'Máximo ' . self::MAX_PLAYERS . ' jugadores por equipo.']);
+            if (count($teamRoster) > $maxP) {
+                throw new TeamValidationException('Revisa los campos marcados.', ['roster' => "Máximo {$maxP} jugadores por equipo."]);
             }
+            $teamRoster = $this->mergeRosterPayments($team['roster'], $teamRoster, $isPerPlayer);
+
             $changed = [];
             if ($team['name'] !== $name) {
                 $changed[] = 'name';
@@ -188,6 +244,9 @@ final class TeamService
                 $team['name'] = $name;
                 $team['captain_phone'] = $phone;
                 $team['roster'] = $teamRoster;
+                if ($isPerPlayer) {
+                    $team['status'] = $this->recalculatePerPlayerTeamStatus($teamRoster);
+                }
                 $team['updated_at'] = $now;
                 $team['updated_by_email'] = $by;
                 $team['update_history'][] = ['at' => $now, 'by' => $by, 'fields' => $changed];
@@ -236,6 +295,16 @@ final class TeamService
     public function adminUpdateTeam(string $id, array $in, string $updatedBy): array
     {
         $by = self::normalizeEmail($updatedBy ?: 'admin');
+        $rawCat = isset($in['category_id']) && is_string($in['category_id']) ? trim($in['category_id']) : '';
+        if ($rawCat === '') {
+            $existing = $this->storage->find($id);
+            if ($existing === null) {
+                throw new TeamValidationException('Equipo no encontrado.', ['id' => 'Equipo no encontrado.'], 404);
+            }
+            $rawCat = (string) ($existing['category_id'] ?? 'cat_default');
+        }
+        $cat = $this->resolveCategory($rawCat, false);
+
         $errors = [];
         $name    = $this->cleanText($in['name'] ?? '', 3, 50, 'name', 'Nombre del equipo', $errors);
         $captain = $this->cleanText($in['captain_name'] ?? '', 3, 60, 'captain_name', 'Nombre del capitán', $errors);
@@ -248,14 +317,27 @@ final class TeamService
         if (!in_array($status, ['confirmado', 'confirmando', 'pendiente'], true)) {
             $errors['status'] = 'Estado no válido.';
         }
-        $roster = $this->cleanRoster($in['roster'] ?? [], $errors, $captain);
+        $roster = $this->cleanRoster($in['roster'] ?? [], $errors, $captain, (int) $cat['min_players'], (int) $cat['max_players']);
         if ($errors) {
             throw new TeamValidationException('Revisa los campos marcados.', $errors);
         }
 
-        $result = null;
-        $this->storage->mutate(function (array $teams) use (&$result, $id, $by, $name, $captain, $email, $phone, $status, $roster): array {
+        $result  = null;
+        $catId   = (string) $cat['id'];
+        $catName = (string) $cat['name'];
+        $catMax  = (int) $cat['max_teams'];
+        $this->storage->mutate(function (array $teams) use (&$result, $id, $by, $catId, $catName, $catMax, $name, $captain, $email, $phone, $status, $roster): array {
             $idx = $this->findIndexById($teams, $id);
+            $team = $teams[$idx];
+            if (($team['category_id'] ?? 'cat_default') !== $catId) {
+                $inCat = count(array_filter(
+                    $teams,
+                    static fn(array $t): bool => ($t['category_id'] ?? 'cat_default') === $catId
+                ));
+                if ($inCat >= $catMax) {
+                    throw new TeamValidationException("Los cupos de la categoría «{$catName}» están completos.", ['category_id' => 'Cupos agotados en esta categoría.'], 409);
+                }
+            }
             foreach ($teams as $i => $t) {
                 if ($i !== $idx && $t['captain_email'] !== '' && $t['captain_email'] === $email) {
                     throw new TeamValidationException('Ese correo ya pertenece a otro equipo.', ['captain_email' => 'Correo ya usado por otro equipo.'], 409);
@@ -266,21 +348,23 @@ final class TeamService
             }
 
             $team = $teams[$idx];
+            $mergedRoster = $this->mergeRosterPayments($team['roster'], $roster, false);
             $changed = [];
-            foreach (['name' => $name, 'captain_name' => $captain, 'captain_email' => $email, 'captain_phone' => $phone, 'status' => $status, 'roster' => $roster] as $k => $val) {
-                if ($team[$k] !== $val) {
+            foreach (['category_id' => $catId, 'name' => $name, 'captain_name' => $captain, 'captain_email' => $email, 'captain_phone' => $phone, 'status' => $status, 'roster' => $mergedRoster] as $k => $val) {
+                if (($team[$k] ?? null) !== $val) {
                     $changed[] = $k;
                 }
             }
 
             if ($changed) {
                 $now = JsonStorage::now();
+                $team['category_id'] = $catId;
                 $team['name'] = $name;
                 $team['captain_name'] = $captain;
                 $team['captain_email'] = $email;
                 $team['captain_phone'] = $phone;
                 $team['status'] = $status;
-                $team['roster'] = $roster;
+                $team['roster'] = $mergedRoster;
                 $team['updated_at'] = $now;
                 $team['updated_by_email'] = $by;
                 $team['update_history'][] = ['at' => $now, 'by' => $by, 'fields' => $changed];
@@ -337,7 +421,7 @@ final class TeamService
                 throw new TeamValidationException('Este equipo ya tiene el pago confirmado.', ['status' => 'Equipo ya confirmado.'], 409);
             }
 
-            $reference = 'COPA-NAV-' . $team['id'] . '-' . time() . '-' . strtoupper(bin2hex(random_bytes(2)));
+            $reference = 'PAY-' . $team['id'] . '-' . time() . '-' . strtoupper(bin2hex(random_bytes(2)));
             $team['wompi_reference'] = $reference;
             $teams[$idx] = $team;
             $selected = $team;
@@ -514,8 +598,8 @@ final class TeamService
         return $p;
     }
 
-    /** Roster: mínimo 3 y máximo 5 jugadores (el capitán siempre va primero). */
-    private function cleanRoster(mixed $raw, array &$errors, ?string $captain = null): array
+    /** Roster según límites de la categoría (el capitán siempre va primero). */
+    private function cleanRoster(mixed $raw, array &$errors, ?string $captain = null, int $minPlayers = self::MIN_STARTERS, int $maxPlayers = self::MAX_PLAYERS): array
     {
         $roster = [];
         $bad = false;
@@ -532,15 +616,16 @@ final class TeamService
             if ($len < 2 || $len > 60) {
                 $bad = true;
             }
-            $roster[] = ['name' => $n, 'role' => 'jugador'];
+            $pId = is_string($p['id'] ?? null) ? trim($p['id']) : '';
+            $roster[] = ['id' => $pId, 'name' => $n, 'role' => 'jugador'];
         }
         if ($captain !== null && $captain !== '') {
             $roster = $this->prependCaptain($roster, $captain);
         }
-        if ($bad || count($roster) < self::MIN_STARTERS) {
-            $errors['roster'] = 'Debes registrar al menos ' . self::MIN_STARTERS . ' jugadores con nombre válido (2 a 60 caracteres).';
-        } elseif (count($roster) > self::MAX_PLAYERS) {
-            $errors['roster'] = 'Máximo ' . self::MAX_PLAYERS . ' jugadores por equipo.';
+        if ($bad || count($roster) < $minPlayers) {
+            $errors['roster'] = "Debes registrar al menos {$minPlayers} jugadores con nombre válido (2 a 60 caracteres).";
+        } elseif (count($roster) > $maxPlayers) {
+            $errors['roster'] = "Máximo {$maxPlayers} jugadores por equipo en esta categoría.";
         }
         return $roster;
     }
@@ -549,24 +634,130 @@ final class TeamService
     private function prependCaptain(array $roster, string $captain): array
     {
         $capKey = mb_strtolower($captain, 'UTF-8');
-        $others = array_values(array_filter(
-            $roster,
-            static fn(array $p): bool => mb_strtolower($p['name'], 'UTF-8') !== $capKey
-        ));
-        return array_merge([['name' => $captain, 'role' => 'jugador']], $others);
+        $capId  = '';
+        $others = [];
+        foreach ($roster as $p) {
+            if (mb_strtolower($p['name'], 'UTF-8') === $capKey) {
+                if ($capId === '' && !empty($p['id'])) {
+                    $capId = (string) $p['id'];
+                }
+                continue;
+            }
+            $others[] = $p;
+        }
+        return array_merge([['id' => $capId, 'name' => $captain, 'role' => 'jugador']], $others);
     }
 
     /**
-     * Reporte de pago manual: pasa el equipo de `pendiente` a `confirmando`,
-     * guardando `payment_report`, `updated_at` y `updated_by_email` (correo del capitán del equipo) bajo LOCK_EX.
+     * Calcula el estado global de un equipo `per_player` según su roster:
+     * `confirmado` únicamente cuando el 100% del roster tiene pago confirmado.
+     */
+    private function recalculatePerPlayerTeamStatus(array $roster): string
+    {
+        $total = count($roster);
+        if ($total === 0) {
+            return 'pendiente';
+        }
+        $confirmed  = 0;
+        $confirming = 0;
+        foreach ($roster as $p) {
+            $st = (string) ($p['payment_status'] ?? 'pendiente');
+            if ($st === 'confirmado') {
+                $confirmed++;
+            } elseif ($st === 'confirmando') {
+                $confirming++;
+            }
+        }
+        if ($confirmed === $total) {
+            return 'confirmado';
+        }
+        if ($confirmed > 0 || $confirming > 0) {
+            return 'confirmando';
+        }
+        return 'pendiente';
+    }
+
+    /**
+     * Conserva id, payment_status y payment_report de jugadores existentes al editar el roster.
+     * Si $protectPaid es true, impide eliminar jugadores que ya tienen pago reportado o confirmado.
+     */
+    private function mergeRosterPayments(array $existingRoster, array $newRoster, bool $protectPaid): array
+    {
+        $byId   = [];
+        $byName = [];
+        foreach ($existingRoster as $idx => $p) {
+            $pid = (string) ($p['id'] ?? '');
+            if ($pid !== '') {
+                $byId[$pid] = $idx;
+            }
+            $nKey = mb_strtolower(trim((string) ($p['name'] ?? '')), 'UTF-8');
+            if ($nKey !== '' && !isset($byName[$nKey])) {
+                $byName[$nKey] = $idx;
+            }
+        }
+
+        $usedIdx = [];
+        $merged  = [];
+        foreach ($newRoster as $p) {
+            $reqId = trim((string) ($p['id'] ?? ''));
+            $nKey  = mb_strtolower(trim((string) ($p['name'] ?? '')), 'UTF-8');
+            $match = null;
+            if ($reqId !== '' && isset($byId[$reqId]) && !isset($usedIdx[$byId[$reqId]])) {
+                $match = $byId[$reqId];
+            } elseif ($nKey !== '' && isset($byName[$nKey]) && !isset($usedIdx[$byName[$nKey]])) {
+                $match = $byName[$nKey];
+            }
+
+            if ($match !== null) {
+                $usedIdx[$match] = true;
+                $old = $existingRoster[$match];
+                $merged[] = [
+                    'id'             => (string) $old['id'],
+                    'name'           => (string) $p['name'],
+                    'role'           => 'jugador',
+                    'payment_status' => (string) ($old['payment_status'] ?? 'pendiente'),
+                    'payment_report' => $old['payment_report'] ?? null,
+                ];
+            } else {
+                $merged[] = [
+                    'id'             => 'pl_' . bin2hex(random_bytes(4)),
+                    'name'           => (string) $p['name'],
+                    'role'           => 'jugador',
+                    'payment_status' => 'pendiente',
+                    'payment_report' => null,
+                ];
+            }
+        }
+
+        if ($protectPaid) {
+            foreach ($existingRoster as $idx => $old) {
+                if (!isset($usedIdx[$idx]) && ($old['payment_status'] ?? 'pendiente') !== 'pendiente') {
+                    throw new TeamValidationException(
+                        "No puedes quitar del roster a «{$old['name']}» porque ya tiene un pago reportado o confirmado.",
+                        ['roster' => "El jugador «{$old['name']}» ya tiene un pago asociado."],
+                        409
+                    );
+                }
+            }
+        }
+
+        return $merged;
+    }
+
+    /**
+     * Reporte de pago manual:
+     * - En categorías `per_team`: pasa el equipo de `pendiente` a `confirmando`.
+     * - En categorías `per_player`: marca al jugador indicado (`$playerId`) en `confirmando` y recalcula el estado del equipo.
      */
     public function reportManualPayment(
         string $teamId,
         string $method,
         ?string $receiptPath = null,
-        string $reference = ''
+        string $reference = '',
+        ?string $playerId = null
     ): array {
         $teamId       = trim($teamId);
+        $playerId     = $playerId !== null ? trim($playerId) : '';
         $method       = trim($method);
         $reference    = trim(preg_replace('/\s+/u', ' ', $reference) ?? '');
         $validMethods = ['savings_account', 'bre_b', 'qr_code'];
@@ -586,7 +777,7 @@ final class TeamService
         }
 
         $updated = null;
-        $this->storage->mutate(function (array $teams) use ($teamId, $method, $reference, $receiptPath, &$updated): array {
+        $this->storage->mutate(function (array $teams) use ($teamId, $playerId, $method, $reference, $receiptPath, &$updated): array {
             $idx = null;
             foreach ($teams as $i => $t) {
                 if (($t['id'] ?? '') === $teamId) {
@@ -599,30 +790,74 @@ final class TeamService
             }
 
             $team = $teams[$idx];
-            if (($team['status'] ?? 'pendiente') === 'confirmado') {
-                throw new TeamValidationException('Este equipo ya tiene el pago confirmado.', [], 409);
-            }
-            if (($team['status'] ?? 'pendiente') === 'confirmando') {
-                throw new TeamValidationException('Este equipo ya reportó un pago y está en verificación.', [], 409);
-            }
-
+            $cat  = $this->resolveCategory((string) ($team['category_id'] ?? 'cat_default'), false);
             $email = self::normalizeEmail((string) ($team['captain_email'] ?? ''));
             $now   = JsonStorage::now();
-            $team['status'] = 'confirmando';
-            $team['payment_report'] = [
-                'method'       => $method,
-                'reference'    => $reference,
-                'receipt_path' => $receiptPath !== '' ? $receiptPath : null,
-                'reported_at'  => $now,
-            ];
-            $team['updated_at']       = $now;
-            $team['updated_by_email'] = $email;
-            $team['update_history'][] = [
-                'at'     => $now,
-                'by'     => $email,
-                'action' => 'payment_reported',
-                'method' => $method,
-            ];
+
+            if (($cat['pricing_mode'] ?? 'per_team') === 'per_player') {
+                if ($playerId === '') {
+                    throw new TeamValidationException('Selecciona el jugador del roster que está realizando el pago.', ['player_id' => 'Jugador obligatorio.'], 422);
+                }
+                $pIdx = null;
+                foreach ($team['roster'] as $j => $pl) {
+                    if (($pl['id'] ?? '') === $playerId) {
+                        $pIdx = $j;
+                        break;
+                    }
+                }
+                if ($pIdx === null) {
+                    throw new TeamValidationException('No encontramos ese jugador dentro del roster del equipo.', ['player_id' => 'Jugador no encontrado.'], 404);
+                }
+                $pStatus = (string) ($team['roster'][$pIdx]['payment_status'] ?? 'pendiente');
+                if ($pStatus === 'confirmado') {
+                    throw new TeamValidationException('Este jugador ya tiene el pago confirmado.', [], 409);
+                }
+                if ($pStatus === 'confirmando') {
+                    throw new TeamValidationException('Este jugador ya reportó un pago y está en verificación.', [], 409);
+                }
+
+                $team['roster'][$pIdx]['payment_status'] = 'confirmando';
+                $team['roster'][$pIdx]['payment_report'] = [
+                    'method'       => $method,
+                    'reference'    => $reference,
+                    'receipt_path' => $receiptPath !== '' ? $receiptPath : null,
+                    'reported_at'  => $now,
+                ];
+                $team['status']           = $this->recalculatePerPlayerTeamStatus($team['roster']);
+                $team['updated_at']       = $now;
+                $team['updated_by_email'] = $email;
+                $team['update_history'][] = [
+                    'at'          => $now,
+                    'by'          => $email,
+                    'action'      => 'player_payment_reported',
+                    'player_id'   => $playerId,
+                    'player_name' => $team['roster'][$pIdx]['name'],
+                    'method'      => $method,
+                ];
+            } else {
+                if (($team['status'] ?? 'pendiente') === 'confirmado') {
+                    throw new TeamValidationException('Este equipo ya tiene el pago confirmado.', [], 409);
+                }
+                if (($team['status'] ?? 'pendiente') === 'confirmando') {
+                    throw new TeamValidationException('Este equipo ya reportó un pago y está en verificación.', [], 409);
+                }
+
+                $team['status'] = 'confirmando';
+                $team['payment_report'] = [
+                    'method'       => $method,
+                    'reference'    => $reference,
+                    'receipt_path' => $receiptPath !== '' ? $receiptPath : null,
+                    'reported_at'  => $now,
+                ];
+                $team['updated_at']       = $now;
+                $team['updated_by_email'] = $email;
+                $team['update_history'][] = [
+                    'at'     => $now,
+                    'by'     => $email,
+                    'action' => 'payment_reported',
+                    'method' => $method,
+                ];
+            }
 
             $teams[$idx] = $team;
             $updated = $team;
@@ -630,6 +865,54 @@ final class TeamService
         });
 
         return $updated;
+    }
+
+    /** Actualiza el estado de pago de un jugador desde el panel admin y recalcula el estado del equipo (100% = confirmado). */
+    public function adminUpdatePlayerPaymentStatus(string $teamId, string $playerId, string $status, string $updatedBy): array
+    {
+        if (!in_array($status, ['pendiente', 'confirmando', 'confirmado'], true)) {
+            throw new TeamValidationException('Estado de pago no válido.', ['status' => 'Estado no válido.']);
+        }
+        $teamId   = trim($teamId);
+        $playerId = trim($playerId);
+        $by       = self::normalizeEmail($updatedBy ?: 'admin');
+        $result   = null;
+
+        $this->storage->mutate(function (array $teams) use (&$result, $teamId, $playerId, $status, $by): array {
+            $idx  = $this->findIndexById($teams, $teamId);
+            $team = $teams[$idx];
+            $pIdx = null;
+            foreach ($team['roster'] as $j => $pl) {
+                if (($pl['id'] ?? '') === $playerId) {
+                    $pIdx = $j;
+                    break;
+                }
+            }
+            if ($pIdx === null) {
+                throw new TeamValidationException('Jugador no encontrado en el roster.', ['player_id' => 'Jugador no encontrado.'], 404);
+            }
+
+            if (($team['roster'][$pIdx]['payment_status'] ?? 'pendiente') !== $status) {
+                $now = JsonStorage::now();
+                $team['roster'][$pIdx]['payment_status'] = $status;
+                $team['status']           = $this->recalculatePerPlayerTeamStatus($team['roster']);
+                $team['updated_at']       = $now;
+                $team['updated_by_email'] = $by;
+                $team['update_history'][] = [
+                    'at'        => $now,
+                    'by'        => $by,
+                    'action'    => 'admin_player_payment',
+                    'player_id' => $playerId,
+                    'status'    => $status,
+                ];
+                $team['update_history'] = array_slice($team['update_history'], -self::HISTORY_MAX);
+                $teams[$idx] = $team;
+            }
+            $result = $team;
+            return $teams;
+        });
+
+        return $result;
     }
 
     private function uniqueId(array $teams): string
@@ -646,11 +929,10 @@ final class TeamService
         $codes = array_column($teams, 'reference_code');
         $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
         do {
-            $suffix = '';
-            for ($i = 0; $i < 4; $i++) {
-                $suffix .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+            $code = '';
+            for ($i = 0; $i < 6; $i++) {
+                $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
             }
-            $code = 'COPA-NAV-' . $suffix;
         } while (in_array($code, $codes, true));
         return $code;
     }

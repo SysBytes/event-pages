@@ -149,12 +149,33 @@ final class JsonStorage
 
         $roster = [];
         if (isset($t['roster']) && is_array($t['roster'])) {
-            foreach ($t['roster'] as $p) {
-                $roster[] = ['name' => (string) ($p['name'] ?? ''), 'role' => 'jugador'];
+            foreach ($t['roster'] as $idx => $p) {
+                $pName = (string) ($p['name'] ?? '');
+                $pId   = is_string($p['id'] ?? null) && trim($p['id']) !== ''
+                    ? trim($p['id'])
+                    : ('pl_' . substr(md5($id . '|' . $idx . '|' . $pName), 0, 8));
+                $pSt   = (string) ($p['payment_status'] ?? 'pendiente');
+                if (!in_array($pSt, ['confirmado', 'confirmando', 'pendiente'], true)) {
+                    $pSt = 'pendiente';
+                }
+                $roster[] = [
+                    'id'             => $pId,
+                    'name'           => $pName,
+                    'role'           => 'jugador',
+                    'payment_status' => $pSt,
+                    'payment_report' => is_array($p['payment_report'] ?? null) ? $p['payment_report'] : null,
+                ];
             }
         } else { // formato antiguo
-            foreach (array_merge((array) ($t['starters'] ?? []), (array) ($t['substitutes'] ?? [])) as $n) {
-                $roster[] = ['name' => (string) $n, 'role' => 'jugador'];
+            foreach (array_merge((array) ($t['starters'] ?? []), (array) ($t['substitutes'] ?? [])) as $idx => $n) {
+                $pName = (string) $n;
+                $roster[] = [
+                    'id'             => 'pl_' . substr(md5($id . '|' . $idx . '|' . $pName), 0, 8),
+                    'name'           => $pName,
+                    'role'           => 'jugador',
+                    'payment_status' => 'pendiente',
+                    'payment_report' => null,
+                ];
             }
         }
 
@@ -166,7 +187,8 @@ final class JsonStorage
 
         return [
             'id'               => $id,
-            'reference_code'   => (string) ($t['reference_code'] ?? ('COPA-NAV-' . strtoupper(substr(md5($id), 0, 4)))),
+            'reference_code'   => (string) ($t['reference_code'] ?? strtoupper(substr(md5($id), 0, 6))),
+            'category_id'      => is_string($t['category_id'] ?? null) && trim($t['category_id']) !== '' ? trim($t['category_id']) : 'cat_default',
             'name'             => (string) ($t['name'] ?? ''),
             'captain_name'     => (string) ($t['captain_name'] ?? $t['captain'] ?? ''),
             'captain_email'    => mb_strtolower(trim((string) ($t['captain_email'] ?? '')), 'UTF-8'),
@@ -211,13 +233,13 @@ final class JsonStorage
             ];
         };
         return [
-            $mk('1', 'COPA-NAV-A1B2', 'Los Francotiradores', 'Andrés Rodríguez', 'francotiradores@example.com', '3001112233', 'confirmado',
+            $mk('1', 'A1B2C3', 'Los Francotiradores', 'Andrés Rodríguez', 'francotiradores@example.com', '3001112233', 'confirmado',
                 ['Andrés Rodríguez', 'Camilo Torres', 'Felipe Gómez'], ['Julián Ortiz']),
-            $mk('2', 'COPA-NAV-C3D4', 'Red Santas', 'Daniela Pérez', 'redsantas@example.com', '3002223344', 'confirmado',
+            $mk('2', 'D4E5F6', 'Red Santas', 'Daniela Pérez', 'redsantas@example.com', '3002223344', 'confirmado',
                 ['Daniela Pérez', 'Mateo Vargas', 'Santiago Cruz'], ['Laura Mejía', 'Sebastián Rojas']),
-            $mk('3', 'COPA-NAV-E5F6', 'Blue Reindeer', 'Juan David Castro', 'bluereindeer@example.com', '3003334455', 'confirmando',
+            $mk('3', 'G7H8J9', 'Blue Reindeer', 'Juan David Castro', 'bluereindeer@example.com', '3003334455', 'confirmando',
                 ['Juan David Castro', 'Nicolás Herrera', 'Esteban Díaz'], []),
-            $mk('4', 'COPA-NAV-G7H8', 'Grinch Squad', 'Carlos Medina', 'grinchsquad@example.com', '3004445566', 'pendiente',
+            $mk('4', 'K2M3N4', 'Grinch Squad', 'Carlos Medina', 'grinchsquad@example.com', '3004445566', 'pendiente',
                 ['Carlos Medina', 'Valentina Ruiz', 'Oscar Beltrán'], ['Miguel Salazar']),
         ];
     }

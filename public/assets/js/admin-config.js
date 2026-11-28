@@ -7,6 +7,17 @@
   if (location.hash === '#reglas-layout') document.getElementById('reglas-layout').open = true;
   if (location.hash === '#medios-pago') document.getElementById('medios-pago').open = true;
   if (location.hash === '#sponsors-admin') document.getElementById('sponsors-admin').open = true;
+  if (location.hash === '#categorias-admin') document.getElementById('categorias-admin').open = true;
+
+  document.querySelectorAll('[data-delete-category]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+          var id = btn.getAttribute('data-delete-category') || '';
+          var nm = btn.getAttribute('data-category-name') || 'esta categoría';
+          if (!id || !confirm('¿Eliminar la categoría «' + nm + '»?')) return;
+          document.getElementById('deleteCategoryId').value = id;
+          document.getElementById('deleteCategoryForm').submit();
+      });
+  });
 
   document.querySelectorAll('[data-delete-sponsor]').forEach(function (btn) {
       btn.addEventListener('click', function () {

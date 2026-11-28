@@ -195,6 +195,52 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         header('Location: ' . $adminUrl . '#sponsors-admin');
         exit;
+    } elseif ($action === 'add_category') {
+        if (!admin_is_logged_in()) {
+            $_SESSION['admin_flash'] = ['type' => 'danger', 'text' => 'Acceso no autorizado.', 'section' => 'categorias-admin'];
+        } else {
+            try {
+                $_SESSION['admin_flash'] = ['type' => 'success', 'text' => admin_add_category($_POST), 'section' => 'categorias-admin'];
+            } catch (InvalidArgumentException $ex) {
+                $_SESSION['admin_flash'] = ['type' => 'danger', 'text' => $ex->getMessage(), 'section' => 'categorias-admin'];
+            } catch (Throwable $ex) {
+                error_log('[copa-navidad] ' . $ex::class . ': ' . $ex->getMessage());
+                $_SESSION['admin_flash'] = ['type' => 'danger', 'text' => 'No se pudo crear la categoría. Inténtalo de nuevo.', 'section' => 'categorias-admin'];
+            }
+        }
+        header('Location: ' . $adminUrl . '#categorias-admin');
+        exit;
+    } elseif ($action === 'update_category') {
+        if (!admin_is_logged_in()) {
+            $_SESSION['admin_flash'] = ['type' => 'danger', 'text' => 'Acceso no autorizado.', 'section' => 'categorias-admin'];
+        } else {
+            try {
+                $_SESSION['admin_flash'] = ['type' => 'success', 'text' => admin_update_category($_POST), 'section' => 'categorias-admin'];
+            } catch (InvalidArgumentException $ex) {
+                $_SESSION['admin_flash'] = ['type' => 'danger', 'text' => $ex->getMessage(), 'section' => 'categorias-admin'];
+            } catch (Throwable $ex) {
+                error_log('[copa-navidad] ' . $ex::class . ': ' . $ex->getMessage());
+                $_SESSION['admin_flash'] = ['type' => 'danger', 'text' => 'No se pudo actualizar la categoría. Inténtalo de nuevo.', 'section' => 'categorias-admin'];
+            }
+        }
+        header('Location: ' . $adminUrl . '#categorias-admin');
+        exit;
+    } elseif ($action === 'delete_category') {
+        if (!admin_is_logged_in()) {
+            $_SESSION['admin_flash'] = ['type' => 'danger', 'text' => 'Acceso no autorizado.', 'section' => 'categorias-admin'];
+        } else {
+            try {
+                $catId = is_string($_POST['cat_id'] ?? null) ? $_POST['cat_id'] : '';
+                $_SESSION['admin_flash'] = ['type' => 'success', 'text' => admin_delete_category($catId), 'section' => 'categorias-admin'];
+            } catch (InvalidArgumentException $ex) {
+                $_SESSION['admin_flash'] = ['type' => 'danger', 'text' => $ex->getMessage(), 'section' => 'categorias-admin'];
+            } catch (Throwable $ex) {
+                error_log('[copa-navidad] ' . $ex::class . ': ' . $ex->getMessage());
+                $_SESSION['admin_flash'] = ['type' => 'danger', 'text' => 'No se pudo eliminar la categoría. Inténtalo de nuevo.', 'section' => 'categorias-admin'];
+            }
+        }
+        header('Location: ' . $adminUrl . '#categorias-admin');
+        exit;
     } elseif ($action === 'logout') {
         admin_logout();
         $_SESSION['admin_flash'] = ['type' => 'success', 'text' => 'Sesión cerrada correctamente.'];
@@ -224,6 +270,7 @@ $rulesOpen = $flash !== null && $loggedIn && $flashSection === 'reglas-layout';
 $eventInfoOpen = $flash !== null && $loggedIn && $flashSection === 'info-evento';
 $paymentsOpen = $flash !== null && $loggedIn && $flashSection === 'medios-pago';
 $sponsorsOpen = $flash !== null && $loggedIn && $flashSection === 'sponsors-admin';
+$categoriesOpen = $flash !== null && $loggedIn && $flashSection === 'categorias-admin';
 $cdLocal = '';
 if ($loggedIn && ($site['event']['countdown_target'] ?? '') !== '') {
     $cdLocal = (new DateTimeImmutable($site['event']['countdown_target']))->setTimezone(new DateTimeZone(SiteConfigStorage::TZ))->format('Y-m-d\TH:i');
@@ -273,6 +320,7 @@ $adminPartials = dirname(__DIR__) . '/partials/admin';
             <?php endif; ?>
 
             <?php include $adminPartials . '/site_settings.php'; ?>
+            <?php include $adminPartials . '/categories.php'; ?>
             <?php include $adminPartials . '/event_info.php'; ?>
             <?php include $adminPartials . '/rules_layout.php'; ?>
             <?php include $adminPartials . '/payments.php'; ?>
@@ -288,6 +336,7 @@ $adminPartials = dirname(__DIR__) . '/partials/admin';
             'updated_fmt'  => format_bogota($t['updated_at'] ?? null),
             'reported_fmt' => format_bogota($t['payment_report']['reported_at'] ?? null),
         ], $teams), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+        <script id="adminCategoriesData" type="application/json"><?= json_encode($siteStore->categories($site), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
         <script src="assets/js/admin-config.js?v=<?= (int) @filemtime(__DIR__ . '/assets/js/admin-config.js') ?>"></script>
         <script src="assets/js/admin.js?v=<?= (int) @filemtime(__DIR__ . '/assets/js/admin.js') ?>"></script>

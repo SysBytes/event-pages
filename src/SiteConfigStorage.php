@@ -707,6 +707,42 @@ final class SiteConfigStorage
         return $this->storeValidatedImage($file, self::BRAND_UPLOAD_REL, 'El favicon');
     }
 
+    /**
+     * Devuelve las categorías del torneo (todas o solo las activas).
+     *
+     * @return list<array{id:string,name:string,pricing_mode:string,fee_cop:int,max_teams:int,min_players:int,max_players:int,enabled:bool}>
+     */
+    public function categories(?array $cfg = null, bool $onlyEnabled = false): array
+    {
+        $list = ($cfg ?? $this->read())['categories'] ?? [];
+        if (!$onlyEnabled) {
+            return $list;
+        }
+        return array_values(array_filter($list, static fn(array $c): bool => !empty($c['enabled'])));
+    }
+
+    /** Busca una categoría por ID o devuelve null si no existe. */
+    public function findCategory(string $id, ?array $cfg = null): ?array
+    {
+        foreach ($this->categories($cfg) as $cat) {
+            if ($cat['id'] === $id) {
+                return $cat;
+            }
+        }
+        return null;
+    }
+
+    /** Devuelve la primera categoría activa (o la primera disponible como respaldo seguro). */
+    public function defaultCategory(?array $cfg = null): array
+    {
+        $enabled = $this->categories($cfg, true);
+        if ($enabled !== []) {
+            return $enabled[0];
+        }
+        $all = $this->categories($cfg);
+        return $all[0] ?? $this->defaults()['categories'][0];
+    }
+
     /** Estructura completa por defecto. */
     public function defaults(): array
     {
@@ -809,6 +845,18 @@ final class SiteConfigStorage
                 ['id' => 'sp_ap', 'name' => 'Accesorios Paintball', 'logo' => 'assets/img/partners/partner-ap.png', 'url' => 'https://instagram.com/accesorios.paintball/'],
                 ['id' => 'sp_hm', 'name' => 'Hormesis',             'logo' => 'assets/img/partners/partner-hm.png', 'url' => 'https://hormesisattire.com/'],
                 ['id' => 'sp_hk', 'name' => 'HK Army',              'logo' => 'assets/img/partners/partner-hk.png', 'url' => 'https://www.hkarmy.com/'],
+            ],
+            'categories' => [
+                [
+                    'id'           => 'cat_default',
+                    'name'         => trim((string) ($ev['category'] ?? 'D-500')) !== '' ? (string) ($ev['category'] ?? 'D-500') : 'General',
+                    'pricing_mode' => 'per_team',
+                    'fee_cop'      => max(1000, (int) ($ev['fee'] ?? 360000)),
+                    'max_teams'    => max(1, (int) ($ev['max_teams'] ?? 16)),
+                    'min_players'  => 3,
+                    'max_players'  => 5,
+                    'enabled'      => true,
+                ],
             ],
             'updated_at' => null,
             'updated_by_email' => '',
@@ -961,6 +1009,41 @@ final class SiteConfigStorage
             $sponsors = $d['sponsors'];
         }
 
+        $categories = [];
+        if (array_key_exists('categories', $in) && is_array($in['categories'])) {
+            $seenIds = [];
+            foreach (array_slice($in['categories'], 0, 20) as $idx => $cat) {
+                if (!is_array($cat)) {
+                    continue;
+                }
+                $name = $str($cat['name'] ?? null, '');
+                if ($name === '') {
+                    continue;
+                }
+                $cid = $str($cat['id'] ?? null, '');
+                if ($cid === '' || !preg_match('/^[a-zA-Z0-9_-]{2,40}$/', $cid) || isset($seenIds[$cid])) {
+                    $cid = 'cat_' . substr(md5($name . '|' . $idx), 0, 8);
+                }
+                $seenIds[$cid] = true;
+                $mode = ($cat['pricing_mode'] ?? '') === 'per_player' ? 'per_player' : 'per_team';
+                $minP = is_numeric($cat['min_players'] ?? null) ? max(1, min(30, (int) $cat['min_players'])) : 3;
+                $maxP = is_numeric($cat['max_players'] ?? null) ? max($minP, min(30, (int) $cat['max_players'])) : max($minP, 5);
+                $categories[] = [
+                    'id'           => $cid,
+                    'name'         => $name,
+                    'pricing_mode' => $mode,
+                    'fee_cop'      => is_numeric($cat['fee_cop'] ?? null) ? max(1000, min(10000000, (int) $cat['fee_cop'])) : $d['categories'][0]['fee_cop'],
+                    'max_teams'    => is_numeric($cat['max_teams'] ?? null) ? max(1, min(500, (int) $cat['max_teams'])) : 16,
+                    'min_players'  => $minP,
+                    'max_players'  => $maxP,
+                    'enabled'      => $bool($cat['enabled'] ?? null, true),
+                ];
+            }
+        }
+        if ($categories === []) {
+            $categories = $d['categories'];
+        }
+
         $upd = $in['updated_at'] ?? null;
         return [
             'hero'                => $hero,
@@ -972,6 +1055,7 @@ final class SiteConfigStorage
             'theme'               => $theme,
             'event_info'          => $eventInfo,
             'sponsors'            => $sponsors,
+            'categories'          => $categories,
             'updated_at'          => is_string($upd) && $upd !== '' ? $upd : null,
             'updated_by_email'    => is_string($in['updated_by_email'] ?? null) ? mb_strtolower(trim($in['updated_by_email']), 'UTF-8') : '',
         ];

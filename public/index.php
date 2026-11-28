@@ -18,6 +18,7 @@ $ev       = config('event');
 $prizes   = config('prizes');
 $sponsors = config('sponsors');
 $teams    = storage()->all();          // Lectura vía JsonStorage
+$catGroups = categories_for_teams_list($teams);
 $sum      = team_summary($teams);
 $free     = max(0, $sum['max'] - $sum['total']);
 $fee      = money($ev['fee']);
@@ -34,6 +35,8 @@ $layoutImages = array_values(array_filter(
 	static fn(mixed $p): bool => is_string($p) && $siteStore->publicFileExists($p)
 ));
 $enabledPayments = $siteStore->enabledPaymentMethods($site);
+$allCategories     = $siteStore->categories($site);
+$enabledCategories = $siteStore->categories($site, true);
 $heroImages = $hero['images'] ?: [$ev['flyer']];
 $active     = $hero['active_image'] ?: $heroImages[0];
 // La imagen activa va primero; si hay más de una, el hero es un slideshow.
@@ -126,6 +129,7 @@ $heroIsSlideshow = count($heroSlides) > 1;
 			});
 		});
 	</script>
+	<script id="siteCategoriesData" type="application/json"><?= json_encode($allCategories, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 	<script src="assets/js/app.js?v=<?= (int) @filemtime(__DIR__ . '/assets/js/app.js') ?>"></script>
 </body>
 

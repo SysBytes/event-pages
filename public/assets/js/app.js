@@ -28,39 +28,101 @@
 
   /* ---- Modal Roster (delegado: sigue funcionando al refrescar la lista) ---- */
   const modal = document.getElementById('rosterModal');
+  const rosterHint = document.getElementById('rosterPayHint');
   if (modal) {
     const norm = v => String(v || '').trim().toLowerCase();
-    const fill = (ul, names, emptyText, captainKey) => {
-      ul.replaceChildren();
-      if (!names.length) names = [null];
-      names.forEach(n => {
-        const li = document.createElement('li');
-        li.className = 'list-group-item bg-transparent';
-        if (n === null) {
-          li.textContent = emptyText;
-          li.classList.add('text-body-secondary', 'fst-italic');
-        } else {
-          li.textContent = n; // textContent evita XSS
-          if (captainKey && norm(n) === captainKey) {
-            li.insertAdjacentHTML('beforeend', ' <span class="badge bg-warning text-dark ms-1" title="Capitán">C</span>');
-          }
-        }
-        ul.appendChild(li);
-      });
-    };
     const parse = v => { try { return JSON.parse(v || '[]'); } catch { return []; } };
+    const statusMap = {
+      confirmado:  { label: 'Confirmado',  cls: 'bg-success-subtle text-success border border-success-subtle' },
+      confirmando: { label: 'Confirmando', cls: 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' },
+      pendiente:   { label: 'Pendiente',   cls: 'bg-danger-subtle text-danger border border-danger-subtle' },
+    };
 
     modal.addEventListener('show.bs.modal', ev => {
-      const d = ev.relatedTarget.dataset;
+      const btn = ev.relatedTarget;
+      if (!btn) return;
+      const d = btn.dataset;
       const captain = (d.captain || '').trim();
       const captainKey = norm(captain);
-      const players = parse(d.players);
-      const inRoster = Boolean(captainKey) && players.some(n => norm(n) === captainKey);
+      const isPerPlayer = d.pricingMode === 'per_player';
+      const rosterFull = isPerPlayer ? parse(d.rosterFull) : parse(d.players).map(n => ({ name: n }));
+      const inRoster = Boolean(captainKey) && rosterFull.some(p => norm(p.name) === captainKey);
 
-      modal.querySelector('#rosterTitle').textContent = d.teamName;
+      modal.querySelector('#rosterTitle').textContent = d.teamName || 'Roster';
       modal.querySelector('#rosterCaptain').textContent = captain;
       modal.querySelector('#rosterCaptainRow')?.classList.toggle('d-none', inRoster || !captain);
-      fill(modal.querySelector('#rosterPlayers'), players, 'Sin jugadores registrados', captainKey);
+      if (rosterHint) {
+        if (isPerPlayer) {
+          rosterHint.textContent = `Cobro por jugador (${d.teamFee || ''} COP c/u). Selecciona tu nombre para reportar tu pago.`;
+          rosterHint.classList.remove('d-none');
+        } else {
+          rosterHint.classList.add('d-none');
+        }
+      }
+
+      const ul = modal.querySelector('#rosterPlayers');
+      ul.replaceChildren();
+      if (!rosterFull.length) {
+        const li = document.createElement('li');
+        li.className = 'list-group-item bg-transparent text-body-secondary fst-italic';
+        li.textContent = 'Sin jugadores registrados';
+        ul.appendChild(li);
+        return;
+      }
+
+      rosterFull.forEach(p => {
+        const li = document.createElement('li');
+        li.className = 'list-group-item bg-transparent d-flex flex-wrap align-items-center justify-content-between gap-2';
+
+        const left = document.createElement('span');
+        left.textContent = p.name || ''; // textContent evita XSS
+        if (captainKey && norm(p.name) === captainKey) {
+          const capB = document.createElement('span');
+          capB.className = 'badge bg-warning text-dark ms-1';
+          capB.title = 'Capitán';
+          capB.textContent = 'C';
+          left.appendChild(capB);
+        }
+        li.appendChild(left);
+
+        if (isPerPlayer) {
+          const right = document.createElement('div');
+          right.className = 'd-flex align-items-center gap-2';
+          const pst = p.payment_status || 'pendiente';
+          const sm = statusMap[pst] || statusMap.pendiente;
+          const badge = document.createElement('span');
+          badge.className = `badge rounded-pill ${sm.cls}`;
+          badge.textContent = sm.label;
+          right.appendChild(badge);
+
+          if (pst === 'pendiente' && p.id) {
+            const pBtn = document.createElement('button');
+            pBtn.type = 'button';
+            pBtn.className = 'btn btn-sm cn-btn-register py-0 px-2';
+            pBtn.textContent = 'Pagar';
+            pBtn.addEventListener('click', () => {
+              const rInst = bootstrap.Modal.getOrCreateInstance(modal);
+              modal.addEventListener('hidden.bs.modal', () => {
+                openPaymentModal({
+                  teamId: d.teamId || '',
+                  teamName: d.teamName || 'Equipo',
+                  teamRef: d.teamRef || '—',
+                  teamFee: d.teamFee || '',
+                  pricingMode: 'per_player',
+                  categoryName: d.categoryName || '',
+                  playerId: p.id,
+                  playerName: p.name || '',
+                });
+              }, { once: true });
+              rInst.hide();
+            });
+            right.appendChild(pBtn);
+          }
+          li.appendChild(right);
+        }
+
+        ul.appendChild(li);
+      });
     });
   }
 
@@ -121,29 +183,69 @@
     }
   });
 
+  function openPaymentModal(opts) {
+    if (!payModalEl || !window.bootstrap) return;
+    const nameEl = document.getElementById('payTeamName');
+    const refEl  = document.getElementById('payTeamRef');
+    const feeEl  = document.getElementById('payTeamFee');
+    const modeEl = document.getElementById('payFeeMode');
+    const catLine = document.getElementById('payCatLine');
+    const catEl   = document.getElementById('payTeamCat');
+    const plLine  = document.getElementById('payPlayerLine');
+    const plName  = document.getElementById('payPlayerName');
+    const plIdIn  = document.getElementById('payPlayerId');
+
+    if (nameEl) nameEl.textContent = opts.teamName || 'Equipo';
+    if (refEl) refEl.textContent = opts.teamRef || '—';
+    if (feeEl && opts.teamFee) feeEl.textContent = opts.teamFee;
+    if (modeEl) modeEl.textContent = opts.pricingMode === 'per_player' ? 'COP · por jugador' : 'COP · por equipo';
+    const hasPlayer = Boolean(opts.playerId && opts.playerName);
+    if (plLine && plName) {
+      if (hasPlayer) {
+        plName.textContent = opts.playerName;
+        plLine.classList.remove('d-none');
+      } else {
+        plLine.classList.add('d-none');
+      }
+    }
+    if (catEl && catLine) {
+      if (opts.categoryName) {
+        catEl.textContent = opts.categoryName;
+        catLine.classList.remove('d-none');
+      } else {
+        catEl.textContent = '';
+        catLine.classList.add('d-none');
+      }
+    }
+
+    if (payFormEl) {
+      payFormEl.reset();
+      resetPayDropzone();
+      const idInput = document.getElementById('payTeamId');
+      if (idInput) idInput.value = opts.teamId || '';
+      if (plIdIn) plIdIn.value = opts.playerId || '';
+      const activeTab = payModalEl.querySelector('#payMethodTabs .nav-link.active');
+      const methodInput = document.getElementById('payMethodInput');
+      if (activeTab && methodInput) methodInput.value = activeTab.getAttribute('data-pay-method') || '';
+    }
+    if (payAlertEl) payAlertEl.classList.add('d-none');
+    bootstrap.Modal.getOrCreateInstance(payModalEl).show();
+  }
+
   if (payModalEl) {
     payModalEl.addEventListener('show.bs.modal', ev => {
       const btn = ev.relatedTarget;
       if (!btn) return;
-      const teamId   = btn.dataset.teamId || '';
-      const teamName = btn.dataset.teamName || 'Equipo';
-      const teamRef  = btn.dataset.teamRef || '—';
-
-      const nameEl = document.getElementById('payTeamName');
-      const refEl  = document.getElementById('payTeamRef');
-      if (nameEl) nameEl.textContent = teamName;
-      if (refEl) refEl.textContent = teamRef;
-
-      if (payFormEl) {
-        payFormEl.reset();
-        resetPayDropzone();
-        const idInput = document.getElementById('payTeamId');
-        if (idInput) idInput.value = teamId;
-        const activeTab = payModalEl.querySelector('#payMethodTabs .nav-link.active');
-        const methodInput = document.getElementById('payMethodInput');
-        if (activeTab && methodInput) methodInput.value = activeTab.getAttribute('data-pay-method') || '';
-      }
-      if (payAlertEl) payAlertEl.classList.add('d-none');
+      openPaymentModal({
+        teamId: btn.dataset.teamId || '',
+        teamName: btn.dataset.teamName || 'Equipo',
+        teamRef: btn.dataset.teamRef || '—',
+        teamFee: btn.dataset.teamFee || '',
+        pricingMode: btn.dataset.pricingMode || 'per_team',
+        categoryName: btn.dataset.categoryName || '',
+        playerId: '',
+        playerName: '',
+      });
     });
 
     payModalEl.addEventListener('shown.bs.tab', e => {
@@ -301,8 +403,19 @@
   if (!teamFormEl || !lookupFormEl || !window.bootstrap) return;
 
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
-  const MIN_PLAYERS = 3;
-  const MAX_PLAYERS = 5;
+  const catsEl = document.getElementById('siteCategoriesData');
+  let categories = [];
+  if (catsEl) {
+    try { categories = JSON.parse(catsEl.textContent || '[]'); } catch { categories = []; }
+  }
+  const enabledCategories = categories.filter(c => c.enabled);
+  const getCategory = id =>
+    categories.find(c => c.id === id) ||
+    enabledCategories[0] ||
+    categories[0] ||
+    { id: 'cat_default', name: 'General', pricing_mode: 'per_team', fee_cop: 0, min_players: 3, max_players: 5, enabled: true };
+  let curMinPlayers = 3;
+  let curMaxPlayers = 5;
 
   // Correo siempre en minúsculas y sin espacios en los extremos.
   const normEmail = v => String(v || '').trim().toLowerCase();
@@ -342,14 +455,20 @@
 
   function refreshList(html) {
     const target = document.getElementById('teams-list');
-    if (target && typeof html === 'string') target.innerHTML = html; // HTML generado y escapado en el servidor
+    if (!target || typeof html !== 'string') return;
+    const activeCat = target.querySelector('#teamsCatTabs .nav-link.active')?.getAttribute('data-cat-tab') || '';
+    target.innerHTML = html; // HTML generado y escapado en el servidor
+    if (activeCat) {
+      const tabBtn = target.querySelector(`#teamsCatTabs .nav-link[data-cat-tab="${CSS.escape(activeCat)}"]`);
+      if (tabBtn && window.bootstrap) bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+    }
   }
 
   /* ---- Roster dinámico (Jugadores) ---- */
   const playersWrap = document.getElementById('playersWrap');
   const addPlayerBtn = document.getElementById('addPlayerBtn');
 
-  function playerRow(value, { isCaptain = false, removable = false } = {}) {
+  function playerRow(value, { id = '', isCaptain = false, removable = false, paid = false } = {}) {
     const group = document.createElement('div');
     group.className = 'input-group mb-2';
     if (isCaptain) {
@@ -364,6 +483,7 @@
     input.className = 'form-control';
     input.maxLength = 60;
     input.dataset.player = '1';
+    if (id) input.dataset.playerId = id;
     input.value = value || '';
     if (isCaptain) {
       input.readOnly = true;
@@ -374,7 +494,14 @@
     }
     input.setAttribute('aria-label', input.placeholder);
     group.appendChild(input);
-    if (removable) {
+    if (paid && !isCaptain) {
+      const pBadge = document.createElement('span');
+      pBadge.className = 'input-group-text bg-success-subtle text-success small fw-semibold';
+      pBadge.title = 'Pago reportado o confirmado';
+      pBadge.textContent = 'Pago';
+      group.appendChild(pBadge);
+    }
+    if (removable && !paid) {
       const rm = document.createElement('button');
       rm.type = 'button';
       rm.className = 'btn btn-outline-danger';
@@ -387,26 +514,46 @@
   }
 
   function syncAddPlayer() {
-    addPlayerBtn.disabled = playersWrap.children.length >= MAX_PLAYERS;
+    addPlayerBtn.disabled = playersWrap.children.length >= curMaxPlayers;
   }
 
   function setRoster(roster) {
     playersWrap.replaceChildren();
     const cap = f.captain.value.trim();
     const capKey = cap.toLowerCase();
-    const others = roster
-      .map(p => (typeof p === 'string' ? p : p.name).trim())
-      .filter(n => n && (!capKey || n.toLowerCase() !== capKey));
-    const names = [cap, ...others].slice(0, MAX_PLAYERS);
-    const total = Math.max(MIN_PLAYERS, names.length);
+    const cat = getCategory(f.category ? f.category.value : '');
+    const protectPaid = mode === 'edit' && cat.pricing_mode === 'per_player';
+    let capObj = { id: '', name: cap, payment_status: 'pendiente' };
+    const others = [];
+    roster.forEach(p => {
+      const obj = typeof p === 'string'
+        ? { id: '', name: p.trim(), payment_status: 'pendiente' }
+        : { id: p.id || '', name: (p.name || '').trim(), payment_status: p.payment_status || 'pendiente' };
+      if (!obj.name) return;
+      if (capKey && obj.name.toLowerCase() === capKey) {
+        if (!capObj.id && obj.id) capObj.id = obj.id;
+        capObj.payment_status = obj.payment_status;
+      } else {
+        others.push(obj);
+      }
+    });
+    const list = [capObj, ...others].slice(0, curMaxPlayers);
+    const total = Math.max(curMinPlayers, list.length);
     for (let i = 0; i < total; i++) {
-      playersWrap.appendChild(playerRow(names[i] || '', { isCaptain: i === 0, removable: i >= MIN_PLAYERS }));
+      const item = list[i] || { id: '', name: '', payment_status: 'pendiente' };
+      const isPaid = protectPaid && item.payment_status !== 'pendiente';
+      playersWrap.appendChild(playerRow(item.name, {
+        id: item.id,
+        isCaptain: i === 0,
+        removable: i >= curMinPlayers,
+        paid: isPaid,
+      }));
     }
     syncAddPlayer();
   }
 
   addPlayerBtn.addEventListener('click', () => {
-    if (playersWrap.children.length < MAX_PLAYERS) {
+    if (playersWrap.children.length < curMaxPlayers) {
       playersWrap.appendChild(playerRow('', { removable: true }));
       playersWrap.lastElementChild.querySelector('input').focus();
     }
@@ -414,7 +561,7 @@
   });
 
   const readRoster = () => [...teamFormEl.querySelectorAll('input[data-player]')]
-    .map(i => ({ name: i.value.trim(), role: 'jugador' }));
+    .map(i => ({ id: i.dataset.playerId || '', name: i.value.trim(), role: 'jugador' }));
 
   /* ---- Modal de formulario (registrar / editar) ---- */
   const formModalEl = document.getElementById('teamFormModal');
@@ -425,12 +572,35 @@
   const titleEl = document.getElementById('teamFormTitle');
   const refLine = document.getElementById('teamRefLine');
   const f = {
+    category: document.getElementById('tfCategory'),
     name: document.getElementById('tfName'),
     captain: document.getElementById('tfCaptain'),
     phone: document.getElementById('tfPhone'),
     email: document.getElementById('tfEmail'),
   };
+  const catWrap = document.getElementById('tfCategoryWrap');
+  const catInfo = document.getElementById('tfCategoryInfo');
+  const rosterLimitsEl = document.getElementById('tfRosterLimits');
   const emailHelp = document.getElementById('tfEmailHelp');
+  const copFmt = n => '$' + Number(n || 0).toLocaleString('es-CO');
+
+  function applyCategory(catId, currentRoster) {
+    const cat = getCategory(catId);
+    curMinPlayers = Math.max(1, Number(cat.min_players) || 3);
+    curMaxPlayers = Math.max(curMinPlayers, Number(cat.max_players) || 5);
+    if (rosterLimitsEl) {
+      rosterLimitsEl.textContent = curMinPlayers === curMaxPlayers
+        ? `(exactamente ${curMinPlayers})`
+        : `(mínimo ${curMinPlayers}, máximo ${curMaxPlayers})`;
+    }
+    if (catInfo) {
+      const modeTxt = cat.pricing_mode === 'per_player' ? 'por jugador' : 'por equipo';
+      catInfo.textContent = `Inscripción: ${copFmt(cat.fee_cop)} COP ${modeTxt} · Máx. ${cat.max_teams} equipos`;
+    }
+    setRoster(currentRoster !== undefined ? currentRoster : readRoster());
+  }
+
+  f.category?.addEventListener('change', () => applyCategory(f.category.value));
   f.captain.addEventListener('input', () => {
     const capInput = playersWrap.querySelector('input[data-captain-player]');
     if (capInput) capInput.value = f.captain.value.trim();
@@ -445,16 +615,23 @@
     cancelBtn.textContent = 'Cancelar';
     refLine.classList.add('d-none');
     [f.captain, f.email].forEach(i => (i.readOnly = false));
+    if (f.category) {
+      f.category.disabled = false;
+      [...f.category.querySelectorAll('option[data-temp-cat]')].forEach(o => o.remove());
+    }
   }
 
-  function openRegister() {
+  function openRegister(preselectCatId) {
     mode = 'register';
     editEmail = '';
     resetForm();
     titleEl.textContent = 'Inscribir Equipo';
     submitBtn.textContent = 'Registrar equipo';
     emailHelp.textContent = 'Con este correo podrás editar tu equipo después.';
-    setRoster([]);
+    if (catWrap) catWrap.classList.toggle('d-none', enabledCategories.length <= 1);
+    const chosen = (preselectCatId && enabledCategories.find(c => c.id === preselectCatId)) || getCategory('');
+    if (f.category && chosen) f.category.value = chosen.id;
+    applyCategory(chosen ? chosen.id : '', []);
     formModal.show();
   }
 
@@ -473,7 +650,19 @@
     emailHelp.textContent = 'Los cambios quedarán registrados con este correo.';
     document.getElementById('teamRefCode').textContent = team.reference_code || '';
     refLine.classList.remove('d-none');
-    setRoster(team.roster || []);
+    const cid = team.category_id || '';
+    if (f.category && cid) {
+      if (![...f.category.options].some(o => o.value === cid)) {
+        const c = getCategory(cid);
+        const opt = new Option(c.name || cid, cid);
+        opt.dataset.tempCat = '1';
+        f.category.add(opt);
+      }
+      f.category.value = cid;
+      f.category.disabled = true;
+    }
+    if (catWrap) catWrap.classList.toggle('d-none', categories.length <= 1);
+    applyCategory(cid, team.roster || []);
     formModal.show();
   }
 
@@ -491,6 +680,7 @@
     };
     let res;
     if (mode === 'register') {
+      if (f.category) payload.category_id = f.category.value;
       payload.captain_name = f.captain.value.trim();
       payload.captain_email = normEmail(f.email.value);
       res = await api('api/team-register.php', payload);
@@ -543,9 +733,13 @@
 
   /* ---- Disparadores (delegados) ---- */
   document.addEventListener('click', e => {
-    if (e.target.closest('[data-open-register]')) {
+    const regBtn = e.target.closest('[data-open-register]');
+    if (regBtn) {
       e.preventDefault();
-      openRegister();
+      const preCat = regBtn.getAttribute('data-category-id')
+        || document.querySelector('#teamsCatTabs .nav-link.active')?.getAttribute('data-cat-tab')
+        || '';
+      openRegister(preCat);
     } else if (e.target.closest('[data-open-lookup]')) {
       e.preventDefault();
       openLookup();

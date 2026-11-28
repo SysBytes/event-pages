@@ -10,17 +10,14 @@
 			</div>
 		</div>
 		<div class="row">
-			<div class="col-md-12 text-center mb-30 cn-team-cta">
-				<button type="button" class="button-1" data-open-register>Inscribir Equipo</button>
-				<button type="button" class="button-2 text-white" data-open-lookup>Editar mi Equipo</button>
-			</div>
-		</div>
-		<div class="row">
 			<div class="col-md-12">
 				<div class="alert d-none cn-page-alert" id="teamsAlert" role="alert"></div>
 			</div>
 			<div class="col-md-12" id="teams-list">
 				<?php include __DIR__ . '/teams_list.php'; ?>
+			</div>
+			<div class="col-md-12 text-center mt-4 cn-team-cta">
+				<button type="button" class="button-2 text-white" data-open-lookup>Editar mi Equipo</button>
 			</div>
 		</div>
 	</div>
@@ -35,7 +32,8 @@
 				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
 			</div>
 			<div class="modal-body">
-				<p class="small text-muted mb-3" id="rosterCaptainRow">Capitán: <strong id="rosterCaptain" class="text-dark"></strong></p>
+				<p class="small text-muted mb-2" id="rosterCaptainRow">Capitán: <strong id="rosterCaptain" class="text-dark"></strong></p>
+				<p class="small text-secondary mb-3 d-none" id="rosterPayHint"></p>
 				<h6 class="text-uppercase small fw-bold mb-2"><i class="fa-solid fa-users text-primary me-1"></i> Jugadores</h6>
 				<ul class="list-group" id="rosterPlayers"></ul>
 			</div>

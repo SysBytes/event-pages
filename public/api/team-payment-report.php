@@ -46,13 +46,16 @@ try {
     }
     $receiptPath = $store->storeReceiptImage($file);
 
+    $playerId = is_string($_POST['player_id'] ?? null) ? trim($_POST['player_id']) : '';
     $team = team_service()->reportManualPayment(
         is_string($_POST['team_id'] ?? null) ? $_POST['team_id'] : '',
         $method,
-        $receiptPath
+        $receiptPath,
+        '',
+        $playerId !== '' ? $playerId : null
     );
 
-    api_respond(true, '¡Reporte de pago enviado! Tu equipo pasó a estado «Confirmando» mientras la organización valida el pago.', [
+    api_respond(true, '¡Comprobante enviado! Tu pago quedó en estado «Confirmando» mientras la organización lo valida.', [
         'team' => [
             'id'     => $team['id'],
             'name'   => $team['name'],
