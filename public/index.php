@@ -63,7 +63,7 @@ $heroIsSlideshow = count($heroSlides) > 1;
 	<link rel="icon" type="<?= e($faviconMime) ?>" href="<?= e($faviconHref) ?>">
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kaushan+Script&family=Montserrat:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap">
 	<link rel="stylesheet" href="assets/css/plugins.css">
-	<link rel="stylesheet" href="assets/css/golfisland.css?v=<?= (int) @filemtime(__DIR__ . '/assets/css/golfisland.css') ?>">
+	<link rel="stylesheet" href="assets/css/main.css?v=<?= (int) @filemtime(__DIR__ . '/assets/css/main.css') ?>">
 	<link rel="stylesheet" href="assets/css/style.css?v=<?= (int) @filemtime(__DIR__ . '/assets/css/style.css') ?>">
 	<?= theme_css_vars($site) ?>
 </head>
