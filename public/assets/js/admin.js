@@ -18,7 +18,13 @@
     pendiente: 'Pendiente de Pago',
   };
 
-  let teams = Array.isArray(window.ADMIN_TEAMS) ? window.ADMIN_TEAMS : [];
+  const teamsDataEl = document.getElementById('adminTeamsData');
+  let teams = [];
+  if (teamsDataEl) {
+    try { teams = JSON.parse(teamsDataEl.textContent || '[]'); } catch { teams = []; }
+  } else if (Array.isArray(window.ADMIN_TEAMS)) {
+    teams = window.ADMIN_TEAMS;
+  }
   let activeFilter = 'all';
   let alertTimer = null;
 

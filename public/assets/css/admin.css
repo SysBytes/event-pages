@@ -1,0 +1,159 @@
+/* Panel Administrativo — Estilos en Light Mode */
+
+:root {
+    --cn-red: #cf2a30;
+    --cn-red-dark: #a81f24;
+    --cn-blue: #236ea4;
+    --cn-ink: #0f172a;
+    --cn-muted: #475569;
+    --cn-line: #e2e8f0;
+}
+
+body {
+    background: #f8fafc;
+    color: var(--cn-ink);
+    font-family: "Montserrat", system-ui, -apple-system, sans-serif;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+    font-family: "Oswald", sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
+.tnum {
+    font-variant-numeric: tabular-nums;
+}
+
+.btn-cn-red {
+    background: var(--cn-red);
+    border-color: var(--cn-red);
+    color: #fff;
+    font-weight: 600;
+}
+
+.btn-cn-red:hover {
+    background: var(--cn-red-dark);
+    border-color: var(--cn-red-dark);
+    color: #fff;
+}
+
+.btn-cn-blue {
+    background: var(--cn-blue);
+    border-color: var(--cn-blue);
+    color: #fff;
+    font-weight: 600;
+}
+
+.btn-cn-blue:hover {
+    background: var(--cn-blue-dark, #19527c);
+    border-color: var(--cn-blue-dark, #19527c);
+    color: #fff;
+}
+
+.admin-topbar {
+    background: #fff;
+    border-bottom: 1px solid var(--cn-line);
+}
+
+.admin-logo {
+    height: 42px;
+    width: auto;
+    object-fit: contain;
+}
+
+.stat-card {
+    background: #fff;
+    border: 1px solid var(--cn-line);
+    border-top: 3px solid var(--cn-blue);
+    border-radius: 10px;
+    padding: 1rem 1.15rem;
+    height: 100%;
+}
+
+.stat-card.accent-red {
+    border-top-color: var(--cn-red);
+}
+
+.stat-card.accent-green {
+    border-top-color: #16a34a;
+}
+
+.stat-card.accent-amber {
+    border-top-color: #d97706;
+}
+
+.stat-label {
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--cn-muted);
+}
+
+.stat-val {
+    font-family: "Oswald", sans-serif;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--cn-ink);
+}
+
+.panel-card {
+    background: #fff;
+    border: 1px solid var(--cn-line);
+    border-radius: 10px;
+}
+
+.admin-table thead th {
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: var(--cn-muted);
+    background: #f8fafc;
+    border-bottom: 2px solid var(--cn-line);
+    white-space: nowrap;
+}
+
+.admin-table td {
+    vertical-align: middle;
+    font-size: .88rem;
+}
+
+.status-pill {
+    display: inline-block;
+    padding: .25rem .65rem;
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 700;
+    border: 1px solid transparent;
+}
+
+.status-confirmado {
+    background: #dcfce7;
+    color: #166534;
+    border-color: #86efac;
+}
+
+.status-confirmando {
+    background: #fef9c3;
+    color: #854d0e;
+    border-color: #fde047;
+}
+
+.status-pendiente {
+    background: #fee2e2;
+    color: #991b1b;
+    border-color: #fca5a5;
+}
+
+.login-card {
+    max-width: 420px;
+    background: #fff;
+    border: 1px solid var(--cn-line);
+    border-radius: 12px;
+}
