@@ -446,7 +446,7 @@ $visLabels = [
                 </form>
 
                 <div class="text-center mt-4">
-                    <a href="index.php" class="small text-secondary text-decoration-none">
+                    <a href="/" class="small text-secondary text-decoration-none">
                         <i class="bi bi-arrow-left"></i> Volver a la landing
                     </a>
                 </div>
@@ -1022,7 +1022,7 @@ $visLabels = [
             </details>
 
             <!-- Sponsors / Aliados -->
-            <details class="panel-card mb-4" id="sponsors-admin"<?= $sponsorsOpen ? ' open' : '' ?>>
+            <details class="panel-card mb-4" id="sponsors-admin" <?= $sponsorsOpen ? ' open' : '' ?>>
                 <summary class="p-3 fw-bold" style="cursor:pointer">
                     <i class="bi bi-award text-primary me-2"></i>Sponsors / Aliados
                     <span class="fw-normal small text-secondary">• Nombre, logo y enlace de patrocinadores</span>
@@ -1045,7 +1045,8 @@ $visLabels = [
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label small fw-bold" for="spNewLogo">Logo <span class="fw-normal text-secondary">(JPG/PNG/WEBP · máx. 5 MB)</span></label>
-                                <input type="file" class="form-control form-control-sm js-file-validate" id="spNewLogo" name="sponsor_logo" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-max-bytes="5242880" data-allowed-ext="jpg,jpeg,png,webp">
+                                <input type="file" class="form-control form-control-sm js-file-validate" id="spNewLogo" name="sponsor_logo" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-max-bytes="5242880"
+                                    data-allowed-ext="jpg,jpeg,png,webp">
                             </div>
                             <div class="col-md-2">
                                 <button type="submit" class="btn btn-cn-blue btn-sm w-100"><i class="bi bi-plus-lg me-1"></i>Agregar</button>
@@ -1059,10 +1060,10 @@ $visLabels = [
                     <?php else: ?>
                         <div class="row g-3">
                             <?php foreach ($siteSponsors as $sp):
-                                $spId   = (string) ($sp['id'] ?? '');
+                                $spId = (string) ($sp['id'] ?? '');
                                 $spLogo = (string) ($sp['logo'] ?? '');
                                 $hasLogo = $spLogo !== '' && $siteStore && $siteStore->publicFileExists($spLogo);
-                            ?>
+                                ?>
                                 <div class="col-md-6 col-xl-4">
                                     <form method="post" action="<?= e($adminUrl) ?>" enctype="multipart/form-data" class="border rounded p-3 h-100 bg-white d-flex flex-column">
                                         <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
@@ -1481,8 +1482,8 @@ $visLabels = [
 
         <script>
             window.ADMIN_TEAMS = <?= json_encode(array_map(static fn(array $t): array => $t + [
-                'created_fmt'  => format_bogota($t['created_at'] ?? null),
-                'updated_fmt'  => format_bogota($t['updated_at'] ?? null),
+                'created_fmt' => format_bogota($t['created_at'] ?? null),
+                'updated_fmt' => format_bogota($t['updated_at'] ?? null),
                 'reported_fmt' => format_bogota($t['payment_report']['reported_at'] ?? null),
             ], $teams), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
         </script>

@@ -2,6 +2,7 @@
 .env
 .env.local
 .env.*.local
+bogotapaintball.com.code-workspace
 
 # Datos vivos en JSON y respaldos (se mantienen intactos en Hostinger)
 storage/teams.json
