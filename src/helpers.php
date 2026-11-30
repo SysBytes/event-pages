@@ -998,11 +998,54 @@ function admin_actor(): string
     return TeamService::normalizeEmail(env('ADMIN_EMAIL', 'admin') ?: 'admin');
 }
 
-/** Verifica la contraseña del administrador contra ADMIN_PASSWORD_HASH o ADMIN_PASSWORD. */
-function admin_verify_password(string $password): bool
+/** Ruta del archivo local donde se guarda el hash actualizado de la contraseña del admin. */
+function admin_auth_file(): string
+{
+    return dirname(__DIR__) . '/storage/admin_auth.json';
+}
+
+/** Devuelve el hash guardado en storage/admin_auth.json si existe y es válido. */
+function admin_stored_password_hash(): ?string
+{
+    $path = admin_auth_file();
+    if (!is_file($path)) {
+        return null;
+    }
+    $raw = @file_get_contents($path);
+    if (!is_string($raw) || $raw === '') {
+        return null;
+    }
+    $data = json_decode($raw, true);
+    $hash = is_array($data) && is_string($data['password_hash'] ?? null) ? trim($data['password_hash']) : '';
+    return $hash !== '' ? $hash : null;
+}
+
+/** Verifica la contraseña del developer (solo desde .env, inmutable desde el sistema). */
+function admin_verify_dev_password(string $password): bool
 {
     if ($password === '') {
         return false;
+    }
+    $devHash = env('DEV_PASSWORD_HASH');
+    if ($devHash !== null && $devHash !== '') {
+        return password_verify($password, $devHash);
+    }
+    $devPlain = env('DEV_PASSWORD');
+    if ($devPlain !== null && $devPlain !== '') {
+        return hash_equals($devPlain, $password);
+    }
+    return false;
+}
+
+/** Verifica la contraseña principal del administrador (storage/admin_auth.json o .env). */
+function admin_verify_main_password(string $password): bool
+{
+    if ($password === '') {
+        return false;
+    }
+    $storedHash = admin_stored_password_hash();
+    if ($storedHash !== null) {
+        return password_verify($password, $storedHash);
     }
     $hash = env('ADMIN_PASSWORD_HASH');
     if ($hash !== null && $hash !== '') {
@@ -1013,6 +1056,49 @@ function admin_verify_password(string $password): bool
         return hash_equals($plain, $password);
     }
     return false;
+}
+
+/** Verifica acceso al panel (contraseña principal del administrador o contraseña del developer). */
+function admin_verify_password(string $password): bool
+{
+    return admin_verify_main_password($password) || admin_verify_dev_password($password);
+}
+
+/** Actualiza únicamente la contraseña principal del administrador en storage/admin_auth.json. */
+function admin_change_password(array $post): string
+{
+    $current = is_string($post['current_password'] ?? null) ? $post['current_password'] : '';
+    $new     = is_string($post['new_password'] ?? null) ? $post['new_password'] : '';
+    $confirm = is_string($post['confirm_password'] ?? null) ? $post['confirm_password'] : '';
+
+    if ($current === '' || !admin_verify_password($current)) {
+        throw new InvalidArgumentException('La contraseña actual no es correcta.');
+    }
+    if (mb_strlen($new, 'UTF-8') < 8 || mb_strlen($new, 'UTF-8') > 128) {
+        throw new InvalidArgumentException('La nueva contraseña debe tener entre 8 y 128 caracteres.');
+    }
+    if (!hash_equals($new, $confirm)) {
+        throw new InvalidArgumentException('La confirmación no coincide con la nueva contraseña.');
+    }
+
+    $hash = password_hash($new, PASSWORD_DEFAULT);
+    $payload = json_encode([
+        'password_hash' => $hash,
+        'updated_at'    => (new DateTimeImmutable('now', new DateTimeZone('America/Bogota')))->format(DateTimeInterface::ATOM),
+        'updated_by'    => admin_actor(),
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+    $path = admin_auth_file();
+    $dir = dirname($path);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    if ($payload === false || @file_put_contents($path, $payload . "\n", LOCK_EX) === false) {
+        throw new RuntimeException('No se pudo guardar la nueva contraseña en el servidor.');
+    }
+    @chmod($path, 0600);
+
+    return 'Contraseña del administrador actualizada correctamente.';
 }
 
 function admin_is_logged_in(): bool

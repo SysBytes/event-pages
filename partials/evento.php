@@ -38,12 +38,35 @@ $eiDateNote    = (string) ($ei['card_date_note'] ?? "Modalidad 3 vs 3 • D-500\
 							</div>
 						</li>
 					<?php endforeach; ?>
-					<li>
-						<div class="page-list-icon"> <span class="ti-check"></span> </div>
-						<div class="page-list-text">
-							<p><strong>Inscripción:</strong> <?= e($fee) ?> <?= e($ev['currency']) ?> por equipo (Máx. <?= (int) $ev['max_teams'] ?> equipos)</p>
-						</div>
-					</li>
+					<?php
+					$eiCats = !empty($enabledCategories) ? $enabledCategories : ($allCategories ?? []);
+					if ($eiCats !== []):
+					?>
+						<li class="align-items-start">
+							<div class="page-list-icon"> <span class="ti-check"></span> </div>
+							<div class="page-list-text">
+								<p class="mb-1"><strong>Inscripción:</strong></p>
+								<div class="ps-3">
+									<?php foreach ($eiCats as $eCat):
+										$eCatName  = (string) ($eCat['name'] ?? '');
+										$eCatFee   = money((int) ($eCat['fee_cop'] ?? 0));
+										$eCatMode  = mb_strtolower(pricing_mode_label((string) ($eCat['pricing_mode'] ?? 'per_team')), 'UTF-8');
+										$eCatSpots = !empty($eCat['show_spots']);
+										$eCatMax   = (int) ($eCat['max_teams'] ?? 0);
+									?>
+										<p class="mb-1">- <strong><?= e($eCatName) ?></strong> <?= e($eCatFee) ?> COP <?= e($eCatMode) ?><?php if ($eCatSpots && $eCatMax > 0): ?> (Máx. <?= $eCatMax ?> equipos)<?php endif; ?></p>
+									<?php endforeach; ?>
+								</div>
+							</div>
+						</li>
+					<?php else: ?>
+						<li>
+							<div class="page-list-icon"> <span class="ti-check"></span> </div>
+							<div class="page-list-text">
+								<p><strong>Inscripción:</strong> <?= e($fee) ?> <?= e($ev['currency']) ?> por equipo (Máx. <?= (int) $ev['max_teams'] ?> equipos)</p>
+							</div>
+						</li>
+					<?php endif; ?>
 				</ul>
 				<a href="<?= e($ev['maps_url']) ?>" target="_blank" rel="noopener" class="button-2 text-white ">Cómo llegar en Maps<span></span></a>
 			</div>

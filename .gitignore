@@ -7,6 +7,7 @@ bogotapaintball.com.code-workspace
 # Datos vivos en JSON y respaldos (se mantienen intactos en Hostinger)
 storage/teams.json
 storage/site_config.json
+storage/admin_auth.json
 storage/backups/*
 !storage/backups/.gitkeep
 

@@ -241,6 +241,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         header('Location: ' . $adminUrl . '#categorias-admin');
         exit;
+    } elseif ($action === 'change_password') {
+        if (!admin_is_logged_in()) {
+            $_SESSION['admin_flash'] = ['type' => 'danger', 'text' => 'Acceso no autorizado.'];
+        } else {
+            try {
+                $_SESSION['admin_flash'] = ['type' => 'success', 'text' => admin_change_password($_POST)];
+            } catch (InvalidArgumentException $ex) {
+                $_SESSION['admin_flash'] = ['type' => 'danger', 'text' => $ex->getMessage()];
+            } catch (Throwable $ex) {
+                error_log('[copa-navidad] ' . $ex::class . ': ' . $ex->getMessage());
+                $_SESSION['admin_flash'] = ['type' => 'danger', 'text' => 'No se pudo actualizar la contraseña. Inténtalo de nuevo.'];
+            }
+        }
     } elseif ($action === 'logout') {
         admin_logout();
         $_SESSION['admin_flash'] = ['type' => 'success', 'text' => 'Sesión cerrada correctamente.'];

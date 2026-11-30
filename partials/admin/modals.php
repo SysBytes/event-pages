@@ -163,3 +163,38 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Actualizar Contraseña del Administrador -->
+<div class="modal fade" id="adminPasswordModal" tabindex="-1" aria-labelledby="adminPasswordTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="adminPasswordTitle"><i class="bi bi-key text-primary me-2"></i>Actualizar Contraseña</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form method="post" action="<?= e($adminUrl) ?>">
+                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+                <input type="hidden" name="action" value="change_password">
+                <div class="modal-body bg-white">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold" for="pwdCurrent">Contraseña actual *</label>
+                        <input type="password" class="form-control form-control-sm" id="pwdCurrent" name="current_password" required autocomplete="current-password">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold" for="pwdNew">Nueva contraseña *</label>
+                        <input type="password" class="form-control form-control-sm" id="pwdNew" name="new_password" minlength="8" maxlength="128" required autocomplete="new-password">
+                        <div class="form-text">Mínimo 8 caracteres.</div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold" for="pwdConfirm">Confirmar nueva contraseña *</label>
+                        <input type="password" class="form-control form-control-sm" id="pwdConfirm" name="confirm_password" minlength="8" maxlength="128" required autocomplete="new-password">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-cn-red btn-sm"><i class="bi bi-check2 me-1"></i>Guardar contraseña</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

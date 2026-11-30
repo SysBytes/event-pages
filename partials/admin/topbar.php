@@ -16,6 +16,9 @@
             <a href="/" class="btn btn-sm btn-outline-secondary">
                 <i class="bi bi-box-arrow-up-right me-1"></i> Ver Landing
             </a>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#adminPasswordModal">
+                <i class="bi bi-key me-1"></i> Contraseña
+            </button>
             <form method="post" action="<?= e($adminUrl) ?>" class="m-0">
                 <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
                 <input type="hidden" name="action" value="logout">
