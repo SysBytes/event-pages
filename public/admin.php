@@ -306,6 +306,7 @@ $adminPartials = dirname(__DIR__) . '/partials/admin';
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="color-scheme" content="light">
     <?php if ($loggedIn): ?>
         <meta name="csrf-token" content="<?= e($csrf) ?>">

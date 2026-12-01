@@ -43,6 +43,70 @@ $active     = $hero['active_image'] ?: $heroImages[0];
 $heroImages = array_values(array_unique(array_merge([$active], $heroImages)));
 $heroSlides = array_map(static fn(string $f): array => ['src' => $f], $heroImages);
 $heroIsSlideshow = count($heroSlides) > 1;
+
+// Metadatos SEO, Open Graph, Twitter Card y JSON-LD (dinámicos según torneo y categorías)
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+	|| (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
+	|| ((int) ($_SERVER['SERVER_PORT'] ?? 80) === 443);
+$host = preg_replace('/[^a-zA-Z0-9.\-:]/', '', (string) ($_SERVER['HTTP_HOST'] ?? 'bogotapaintball.com')) ?: 'bogotapaintball.com';
+$baseUrl      = ($isHttps ? 'https' : 'http') . '://' . $host;
+$canonicalUrl = $baseUrl . '/';
+$ogImageUrl   = $baseUrl . '/assets/img/og-bogota_paintball.jpg';
+$seoTitle     = $ev['title_short'] . ' • ' . $ev['venue'];
+$seoCats      = !empty($enabledCategories) ? $enabledCategories : $allCategories;
+$catSummaryParts = [];
+$catKeywordParts = [];
+$seoOffers       = [];
+foreach ($seoCats as $sc) {
+	$scName = (string) ($sc['name'] ?? '');
+	$scFee  = (int) ($sc['fee_cop'] ?? 0);
+	$scMode = mb_strtolower(pricing_mode_label((string) ($sc['pricing_mode'] ?? 'per_team')), 'UTF-8');
+	if ($scName !== '') {
+		$catSummaryParts[] = $scName . ' (' . money($scFee) . ' ' . $scMode . ')';
+		$catKeywordParts[] = $scName;
+	}
+	$seoOffers[] = [
+		'@type'         => 'Offer',
+		'name'          => 'Inscripción ' . ($scName !== '' ? $scName : 'Torneo') . ' (' . $scMode . ')',
+		'price'         => $scFee,
+		'priceCurrency' => 'COP',
+		'availability'  => !empty($sc['enabled']) ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
+		'url'           => $canonicalUrl . '#equipos',
+	];
+}
+$seoDesc = $ev['title_short'] . ' — ' . $ev['date_label'] . ' en ' . $ev['venue'] . ', ' . $ev['city'] . '.';
+if ($catSummaryParts !== []) {
+	$seoDesc .= ' Categorías: ' . implode(', ', $catSummaryParts) . '. Inscribe tu equipo en línea.';
+} else {
+	$seoDesc .= ' Inscripción ' . $fee . ' COP. Inscribe tu equipo en línea.';
+}
+$seoKeywords = implode(', ', array_filter(array_unique(array_merge(
+	['paintball', 'torneo de paintball', 'Bogotá', $ev['title_short'], $ev['venue'], $ev['city']],
+	$catKeywordParts
+))));
+$seoThemeColor = (string) ($site['theme']['primary_color'] ?? '#cf2a30');
+$seoStartDate  = (string) (($site['event']['countdown_target'] ?? '') !== '' ? $site['event']['countdown_target'] : ($ev['start_iso'] ?? ''));
+$seoJsonLd = [
+	'@context'            => 'https://schema.org',
+	'@type'               => 'SportsEvent',
+	'name'                => $ev['title_short'],
+	'description'         => $seoDesc,
+	'startDate'           => $seoStartDate,
+	'eventStatus'         => 'https://schema.org/EventScheduled',
+	'eventAttendanceMode' => 'https://schema.org/OfflineEventAttendanceMode',
+	'url'                 => $canonicalUrl,
+	'image'               => [$ogImageUrl],
+	'location'            => [
+		'@type'   => 'Place',
+		'name'    => $ev['venue'],
+		'address' => [
+			'@type'           => 'PostalAddress',
+			'addressLocality' => $ev['city'],
+			'addressCountry'  => 'CO',
+		],
+	],
+	'offers'              => $seoOffers,
+];
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -50,9 +114,37 @@ $heroIsSlideshow = count($heroSlides) > 1;
 <head>
 	<meta charset="utf-8">
 	<meta http-equiv="X-UA-Compatible" content="IE=edge">
-	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-	<title><?= e($ev['title_short']) ?> • <?= e($ev['venue']) ?></title>
-	<meta name="description" content="<?= e($ev['title_short']) ?>. <?= e($ev['date_label']) ?> en <?= e($ev['venue']) ?>, <?= e($ev['city']) ?>. Inscripción <?= e($fee) ?> <?= e($ev['currency']) ?> por equipo.">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title><?= e($seoTitle) ?></title>
+	<meta name="description" content="<?= e($seoDesc) ?>">
+	<meta name="keywords" content="<?= e($seoKeywords) ?>">
+	<meta name="robots" content="index, follow, max-image-preview:large">
+	<meta name="theme-color" content="<?= e($seoThemeColor) ?>">
+	<link rel="canonical" href="<?= e($canonicalUrl) ?>">
+
+	<!-- Open Graph / Facebook / WhatsApp -->
+	<meta property="og:type" content="website">
+	<meta property="og:locale" content="es_CO">
+	<meta property="og:site_name" content="<?= e($ev['title_short']) ?>">
+	<meta property="og:title" content="<?= e($seoTitle) ?>">
+	<meta property="og:description" content="<?= e($seoDesc) ?>">
+	<meta property="og:url" content="<?= e($canonicalUrl) ?>">
+	<meta property="og:image" content="<?= e($ogImageUrl) ?>">
+	<?php if ($isHttps): ?>
+		<meta property="og:image:secure_url" content="<?= e($ogImageUrl) ?>">
+	<?php endif; ?>
+	<meta property="og:image:type" content="image/jpeg">
+	<meta property="og:image:width" content="1200">
+	<meta property="og:image:height" content="630">
+	<meta property="og:image:alt" content="<?= e($seoTitle) ?>">
+
+	<!-- Twitter / X Card -->
+	<meta name="twitter:card" content="summary_large_image">
+	<meta name="twitter:title" content="<?= e($seoTitle) ?>">
+	<meta name="twitter:description" content="<?= e($seoDesc) ?>">
+	<meta name="twitter:image" content="<?= e($ogImageUrl) ?>">
+	<meta name="twitter:image:alt" content="<?= e($seoTitle) ?>">
+
 	<meta name="csrf-token" content="<?= e($csrf) ?>">
 	<?php
 		$faviconHref = (string) ($ev['favicon'] ?? $ev['logo']);
@@ -64,11 +156,15 @@ $heroIsSlideshow = count($heroSlides) > 1;
 		};
 	?>
 	<link rel="icon" type="<?= e($faviconMime) ?>" href="<?= e($faviconHref) ?>">
+	<link rel="apple-touch-icon" href="<?= e($faviconHref) ?>">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kaushan+Script&family=Montserrat:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap">
 	<link rel="stylesheet" href="assets/css/plugins.css">
 	<link rel="stylesheet" href="assets/css/main.css?v=<?= (int) @filemtime(__DIR__ . '/assets/css/main.css') ?>">
 	<link rel="stylesheet" href="assets/css/style.css?v=<?= (int) @filemtime(__DIR__ . '/assets/css/style.css') ?>">
 	<?= theme_css_vars($site) ?>
+	<script type="application/ld+json"><?= json_encode($seoJsonLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 </head>
 
 <body>
