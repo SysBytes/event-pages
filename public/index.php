@@ -165,6 +165,13 @@ $seoJsonLd = [
 	<link rel="stylesheet" href="assets/css/style.css?v=<?= (int) @filemtime(__DIR__ . '/assets/css/style.css') ?>">
 	<?= theme_css_vars($site) ?>
 	<script type="application/ld+json"><?= json_encode($seoJsonLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+	<!-- Google Analytics / Tag Manager -->
+	<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-PJVPJ4WC"></script>
+	<script>
+		window.dataLayer = window.dataLayer || [];
+		function gtag(){dataLayer.push(arguments);}
+		gtag('js', new Date());
+	</script>
 </head>
 
 <body>
